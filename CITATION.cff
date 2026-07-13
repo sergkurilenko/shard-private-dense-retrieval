@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite the article below."
+title: "SHARD: cell-keyed residual splitting for alignment-resistant private dense retrieval"
+authors:
+  - family-names: Kurilenko
+    given-names: Sergey
+    affiliation: "Moscow Institute of Physics and Technology"
+version: "1.0.0"
+date-released: 2026-07-14
+type: software
+license: MIT
+repository-code: "https://github.com/sergkurilenko/shard-private-dense-retrieval"
+url: "https://arxiv.org/abs/2606.27976"
+identifiers:
+  - type: doi
+    value: "10.48550/arXiv.2606.27976"
+    description: "DOI for the arXiv article"
+  - type: other
+    value: "arXiv:2606.27976"
+    description: "arXiv identifier"
+preferred-citation:
+  type: article
+  title: "SHARD: cell-keyed residual splitting for alignment-resistant private dense retrieval"
+  authors:
+    - family-names: Kurilenko
+      given-names: Sergey
+  year: 2026
+  doi: "10.48550/arXiv.2606.27976"
+  url: "https://arxiv.org/abs/2606.27976"
+abstract: >-
+  Reproducibility artifact for a rank-preserving cell-keyed residual split
+  with explicit alignment, linkage, CKKS, formal-Gaussian, and learned
+  text-inversion audits.
+keywords:
+  - dense retrieval
+  - embedding privacy
+  - alignment attacks
+  - cross-release linkage
+  - homomorphic encryption

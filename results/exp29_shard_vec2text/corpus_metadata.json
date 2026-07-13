@@ -1,0 +1,8 @@
+{
+  "n_ag_news": 2400,
+  "n_synthetic_pii": 600,
+  "max_embed_tokens": 32,
+  "ag_news_source": "Hugging Face AG News test split",
+  "corpus_sha256": "74951464240e7ce14063e3e445e965988d91f1fe91ff87b52eb3054240776553",
+  "pii_note": "Only items visible before the 32-token embedding truncation are scored."
+}

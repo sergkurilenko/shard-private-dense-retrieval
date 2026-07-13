@@ -1,0 +1,24 @@
+# Core numerical and plotting stack.
+numpy>=1.26
+scipy>=1.11
+scikit-learn>=1.4
+matplotlib>=3.7
+pandas>=2.1
+
+# BEIR/MIRACL utility experiments: CPU is sufficient.
+# Install a CPU build of torch, e.g.:
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch
+# torch>=2.2
+# transformers>=4.40
+# datasets>=2.19
+
+# Measured SHARD CKKS experiment 26:
+psutil==7.2.2
+tenseal==0.3.16
+
+# Some large-corpus retrieval runs additionally use:
+# faiss-cpu
+
+# Experiment 29 needs a CUDA-capable PyTorch/Transformers/Vec2Text stack; see
+# docs/requirements_rtx4090.txt. Its exact measured environment is recorded
+# alongside the curated outputs.

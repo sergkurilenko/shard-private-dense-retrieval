@@ -1,0 +1,1 @@
+python shard/exp28_cross_release_churn.py --encoders e5-small,e5-base --pool 50000 --pca-sample 50000 --sizes 2000,10000 --overlaps 0.25,0.5,0.75,0.9,1.0 --d-pub 96,192 --cells 64 --seeds 11,23,47 --conditions clean,fp16,int8 --quantile-count 17 --neighbour-width 12 --output results/exp28_cross_release_churn

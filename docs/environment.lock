@@ -1,0 +1,26 @@
+# Measured environments
+
+The current revision was finalized on 2026-07-12 under Windows 11 with an
+NVIDIA GeForce RTX 5060 (8 GB), driver 591.86, and CUDA 13.1 reported by
+nvidia-smi. The lightweight revision and plotting environment used:
+
+- Python 3.12.13
+- NumPy 2.3.5
+- Matplotlib 3.10.9
+- SciPy 1.17.1
+- scikit-learn 1.8.0
+
+Experiments 26–28 used Python 3.12.3, NumPy 2.4.6, SciPy 1.17.1,
+TenSEAL 0.3.16, and psutil 7.2.2. Experiment 26 ran the measured SEAL/CKKS
+path on six pinned i5-14400F P-cores; the GPU was inventoried but unused.
+
+Experiment 29 used the RTX 5060 with PyTorch 2.11.0+cu128,
+Transformers 5.9.0, Vec2Text 0.0.13, and the public checkpoints named in
+results/exp29_shard_vec2text/config.json. The exact machine-readable runtime
+record accompanies the result. Paths in this repository are relative or
+environment-variable based; no local workstation path is required.
+
+For a fresh environment, use Python 3.11 where possible because TenSEAL
+0.3.16 publishes compatible wheels for that interpreter. The base dependency
+set is in requirements.txt; the GPU inversion stack is documented separately
+in docs/requirements_rtx4090.txt.

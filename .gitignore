@@ -1,0 +1,46 @@
+# Large or derived data
+/data/
+/cache/
+/notebooks/
+*.npy
+*.npz
+*.pkl
+*.faiss
+*.index
+*.bak
+
+# EXP29 third-party/raw text and case-level reconstructions
+/results/exp29_shard_vec2text/corpus.jsonl
+/results/exp29_shard_vec2text/cases/
+/results/exp29_shard_vec2text/per_case.csv
+/results/exp29_shard_vec2text/per_case.json
+/results/exp29_shard_vec2text/smoke*/
+
+# Release and LaTeX build artifacts
+/dist/
+/arxiv_article5.zip
+/jisa/jisa_submission.zip
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+
+# Python and editor state
+__pycache__/
+.pytest_cache/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+*.ipynb
+
+# Local notes and OS files
+/tmp/
+/output/
+/deep-research-report*.md
+/renew.md
+.DS_Store
+Thumbs.db
