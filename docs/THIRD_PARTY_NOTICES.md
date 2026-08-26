@@ -10,7 +10,7 @@ Microsoft SEAL, NumPy, SciPy, scikit-learn, pandas, and Matplotlib. Their
 names, checkpoints, dataset revisions, and hashes are recorded for
 reproducibility; no ownership or relicensing of those projects is claimed.
 
-Three baseline comparison figures are adapted from Sergey Kurilenko's
+Three baseline comparison figures are adapted from Sergei Kurilenko's
 hybrid privacy-aware semantic-search article and are covered by the
 manuscript's CC BY 4.0 notice. All other third-party material remains subject
 to its original license and attribution requirements.

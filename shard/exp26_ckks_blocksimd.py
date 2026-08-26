@@ -18,13 +18,11 @@ and are never folded into online latency.
 
 Default full run (three independent key/query seeds):
 
-    D:/PHD/research/RES/experiments/.venv/Scripts/python.exe \
-        shard/exp26_ckks_blocksimd.py --force
+    python shard/exp26_ckks_blocksimd.py --force
 
 Quick validation:
 
-    D:/PHD/research/RES/experiments/.venv/Scripts/python.exe \
-        shard/exp26_ckks_blocksimd.py --smoke --force
+    python shard/exp26_ckks_blocksimd.py --smoke --force
 """
 
 from __future__ import annotations
@@ -753,7 +751,7 @@ def format_readme(config: dict[str, Any], ckks: dict[str, Any], unit: dict[str, 
         "From the repository root:",
         "",
         "```powershell",
-        "D:\\PHD\\research\\RES\\experiments\\.venv\\Scripts\\python.exe shard\\exp26_ckks_blocksimd.py --force",
+        "python shard/exp26_ckks_blocksimd.py --force",
         "```",
         "",
         "Dependencies added to that environment without upgrading other packages:",

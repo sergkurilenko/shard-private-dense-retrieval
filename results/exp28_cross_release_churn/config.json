@@ -59,15 +59,15 @@
     "Microkey Haar images are sampled directly on the equal-norm sphere, which is distributionally exact per row.",
     "FP16 and INT8 are storage controls, not privacy mechanisms."
   ],
-  "reproduction_command": "python shard/exp28_cross_release_churn.py --encoders e5-small,e5-base --pool 50000 --pca-sample 50000 --sizes 2000,10000 --overlaps 0.25,0.5,0.75,0.9,1.0 --d-pub 96,192 --cells 64 --seeds 11,23,47 --conditions clean,fp16,int8 --quantile-count 17 --neighbour-width 12 --output results/exp28_cross_release_churn",
+  "reproduction_command": "D:\\PHD\\research\\RES\\experiments\\.venv\\Scripts\\python.exe D:\\PHD\\research\\RES1\\shard\\exp28_cross_release_churn.py --encoders e5-small,e5-base --pool 50000 --pca-sample 50000 --sizes 2000,10000 --overlaps 0.25,0.5,0.75,0.9,1.0 --d-pub 96,192 --cells 64 --seeds 11,23,47 --conditions clean,fp16,int8 --quantile-count 17 --neighbour-width 12 --output D:\\PHD\\research\\RES1\\results\\exp28_cross_release_churn",
   "input_files": {
     "e5-small": {
-      "path": "<SHARD_DATA>/E_docs_e5small_1000000.npy",
+      "path": "D:\\PHD\\research\\RES1\\notebooks\\_corpus_cache\\E_docs_e5small_1000000.npy",
       "sha256": null,
       "size_bytes": 1536000128
     },
     "e5-base": {
-      "path": "<SHARD_DATA>/E_docs_e5base_1000000.npy",
+      "path": "D:\\PHD\\research\\RES1\\notebooks\\_corpus_cache\\E_docs_e5base_1000000.npy",
       "sha256": null,
       "size_bytes": 3072000128
     }

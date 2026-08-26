@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "experiment": "exp31_design_ablation",
+  "created_utc": "2026-07-30T08:50:18.646339+00:00",
+  "command": [
+    "D:\\PHD\\research\\RES\\experiments\\.venv\\Scripts\\python.exe",
+    "shard\\exp31_design_ablation.py",
+    "--data-root",
+    "D:\\PHD\\research\\RES1\\notebooks\\_corpus_cache",
+    "--out",
+    "results\\exp31_design_ablation",
+    "--hash-inputs",
+    "--force"
+  ],
+  "parameters": {
+    "data_root": "D:\\PHD\\research\\RES1\\notebooks\\_corpus_cache",
+    "encoders": [
+      "e5-small"
+    ],
+    "prefix_designs": [
+      "pca",
+      "task_ordered",
+      "random"
+    ],
+    "partition_rules": [
+      "kmeans",
+      "balanced_kmeans",
+      "random_balanced"
+    ],
+    "dpub_fractions": [
+      0.125,
+      0.25,
+      0.5
+    ],
+    "cells": [
+      16,
+      64,
+      256
+    ],
+    "candidate_counts": [
+      100,
+      200
+    ],
+    "anchor_budgets": [
+      32,
+      128,
+      512,
+      2048,
+      8192
+    ],
+    "pool": 50000,
+    "queries": 500,
+    "calibration_fraction": 0.4,
+    "task_negatives": 16,
+    "pca_fit": 50000,
+    "pca_chunk": 4096,
+    "query_batch": 16,
+    "leakage_probes": 128,
+    "target_count": 64,
+    "gallery_size": 1000,
+    "neighbour_k": 10,
+    "kmeans_batch": 2048,
+    "kmeans_max_iter": 30,
+    "rank_rtol": 1e-06,
+    "seed": 20260730,
+    "hash_inputs": true,
+    "out": "results\\exp31_design_ablation",
+    "force": true,
+    "smoke": false
+  },
+  "held_out_protocol": "task ordering fitted only on calibration queries; all utility metrics use the disjoint evaluation-query split",
+  "alignment_identity": "for orthogonal H, minimum-norm OLS from A H^T to A projects a target residual onto row-span(A); explicit secret keys are unnecessary",
+  "partition_definitions": {
+    "kmeans": "MiniBatchKMeans on the public prefix",
+    "balanced_kmeans": "same k-means centroids plus deterministic capacity-constrained nearest-centroid reassignment",
+    "random_balanced": "seeded random assignment with sizes differing by <=1"
+  },
+  "python": "3.12.3 (tags/v3.12.3:f6650f9, Apr  9 2024, 14:05:25) [MSC v.1938 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "numpy": "2.4.6",
+  "sklearn": "1.8.0",
+  "git_revision": "daa9906fab1c3bc51a108be1d01ac0ba6ba163a3"
+}

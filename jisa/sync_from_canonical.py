@@ -1,4 +1,4 @@
-"""Regenerate the JISA review source from the canonical article source.
+"""Regenerate the JISA submission source from the canonical article source.
 
 The scientific body and bibliography live in ``../paper/paper_en.tex``.
 This script only replaces the document-class/front-matter wrapper and copies
@@ -15,7 +15,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CANONICAL = HERE.parent / "paper" / "paper_en.tex"
 FIGURE_SOURCE = HERE.parent / "paper" / "figs"
-TITLE = "SHARD: cell-keyed residual splitting for alignment-resistant private dense retrieval"
+TITLE = "SHARD: Cell-Keyed Residual Splitting for Compartmentalized Alignment in Dense Retrieval"
 
 
 def between(text: str, start: str, end: str) -> str:
@@ -25,8 +25,8 @@ def between(text: str, start: str, end: str) -> str:
 def main() -> None:
     source = CANONICAL.read_text(encoding="utf-8").replace("\r\n", "\n")
     expected = (
-        r"\title{\textbf{SHARD: cell-keyed residual splitting for"
-        "\nalignment-resistant private dense retrieval}}"
+        r"\title{\textbf{SHARD: Cell-Keyed Residual Splitting for"
+        "\nCompartmentalized Alignment in Dense Retrieval}}"
     )
     if expected not in source:
         raise RuntimeError("Canonical title changed; update the JISA wrapper deliberately.")
@@ -45,8 +45,8 @@ def main() -> None:
         r"\end{thebibliography}"
     )
     body = source[body_start:bibliography_start].rstrip() + "\n"
-    # The review class is narrower and double-spaced. Keep the scientific
-    # source identical while making floats fit the JISA review layout.
+    # The submission class is narrower and double-spaced. Keep the scientific
+    # source identical while making floats fit the JISA layout.
     body = re.sub(
         r"(\\begin\{tabular\}.*?\\end\{tabular\})",
         r"\\begin{adjustbox}{max width=\\linewidth}\n\1\n\\end{adjustbox}",
@@ -108,7 +108,7 @@ def main() -> None:
 \begin{{frontmatter}}
 
 \title{{{TITLE}}}
-\author{{Sergey Kurilenko}}
+\author{{Sergei Kurilenko}}
 \address{{Moscow Institute of Physics and Technology (MIPT),
 Dolgoprudny 141701, Russia}}
 \ead{{sergkurilenko@gmail.com}}

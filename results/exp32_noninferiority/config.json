@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "experiment": "exp32_noninferiority",
+  "created_utc": "2026-07-30T08:47:34.512329+00:00",
+  "command": [
+    "D:\\PHD\\research\\RES\\experiments\\.venv\\Scripts\\python.exe",
+    "shard\\exp32_noninferiority.py",
+    "--beir-cache",
+    "D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb",
+    "--miracl-cache",
+    "D:\\PHD\\research\\RES1\\results\\exp17b_outputs\\emb",
+    "--candidate-counts",
+    "200,400",
+    "--bootstrap",
+    "10000",
+    "--hash-inputs",
+    "--out",
+    "results\\exp32_noninferiority",
+    "--force"
+  ],
+  "cases": [
+    {
+      "suite": "beir",
+      "encoder": "multilingual-e5-small",
+      "dataset": "scifact"
+    },
+    {
+      "suite": "beir",
+      "encoder": "multilingual-e5-small",
+      "dataset": "nfcorpus"
+    },
+    {
+      "suite": "beir",
+      "encoder": "multilingual-e5-small",
+      "dataset": "arguana"
+    },
+    {
+      "suite": "beir",
+      "encoder": "multilingual-e5-base",
+      "dataset": "scifact"
+    },
+    {
+      "suite": "beir",
+      "encoder": "multilingual-e5-base",
+      "dataset": "nfcorpus"
+    },
+    {
+      "suite": "beir",
+      "encoder": "multilingual-e5-base",
+      "dataset": "arguana"
+    },
+    {
+      "suite": "miracl",
+      "encoder": "multilingual-e5-small",
+      "dataset": "sw"
+    },
+    {
+      "suite": "miracl",
+      "encoder": "multilingual-e5-small",
+      "dataset": "bn"
+    },
+    {
+      "suite": "miracl",
+      "encoder": "multilingual-e5-base",
+      "dataset": "sw"
+    },
+    {
+      "suite": "miracl",
+      "encoder": "multilingual-e5-base",
+      "dataset": "bn"
+    }
+  ],
+  "candidate_counts": [
+    200,
+    400
+  ],
+  "dpub_fraction": 0.25,
+  "routing": "centered",
+  "metrics": [
+    "ndcg10",
+    "recall100"
+  ],
+  "margins": {
+    "ndcg10": 0.01,
+    "recall100": 0.02
+  },
+  "margin_provenance": "frozen utility tolerances from Experiment 27; not fitted to Experiment 32 outcomes",
+  "hypothesis": "H0: mean(SHARD-raw) <= -margin; H1: greater",
+  "inference": "paired query bootstrap, one-sided alpha; boundary-null bootstrap; Holm FWER correction over every case x K x metric hypothesis",
+  "alpha": 0.05,
+  "bootstrap_samples": 10000,
+  "bootstrap_seed": 20260730,
+  "max_pca_docs": 200000,
+  "max_queries": 0,
+  "hash_inputs": true,
+  "smoke": false,
+  "python": "3.12.3 (tags/v3.12.3:f6650f9, Apr  9 2024, 14:05:25) [MSC v.1938 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "numpy": "2.4.6",
+  "git_revision": "daa9906fab1c3bc51a108be1d01ac0ba6ba163a3"
+}

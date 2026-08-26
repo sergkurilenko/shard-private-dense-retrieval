@@ -1,6 +1,6 @@
 {
   "profile": "full",
-  "out": "results/exp29_shard_vec2text",
+  "out": "D:\\PHD\\research\\RES1\\results\\exp29_shard_vec2text",
   "n_ag": 2400,
   "n_pii": 600,
   "n_test": 12,

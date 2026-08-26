@@ -1,0 +1,312 @@
+[
+  {
+    "case": "beir_multilingual-e5-small_scifact",
+    "documents": 5183,
+    "queries": 300,
+    "dimension": 384,
+    "d_pub": 96,
+    "candidate_counts": [
+      200,
+      400
+    ],
+    "pca": {
+      "n_fit": 5183,
+      "seed": 20260730,
+      "orthogonality_max_abs_float64": 2.058683085115476e-15,
+      "orthogonality_max_abs_float32": 4.76837158203125e-07,
+      "explained_variance_total": 0.20588096295453454,
+      "top_eigenvalues": [
+        0.010047258676931476,
+        0.005106568915169148,
+        0.0039508637208985455,
+        0.003611191846367922,
+        0.0033490187903199103,
+        0.0032641864338385233,
+        0.0028445359179743,
+        0.0026229144344061084,
+        0.0024537050668330474,
+        0.0022839079098678303
+      ]
+    },
+    "basis_float64_orthogonality_max_abs": 2.058683085115476e-15
+  },
+  {
+    "case": "beir_multilingual-e5-small_nfcorpus",
+    "documents": 3633,
+    "queries": 323,
+    "dimension": 384,
+    "d_pub": 96,
+    "candidate_counts": [
+      200,
+      400
+    ],
+    "pca": {
+      "n_fit": 3633,
+      "seed": 20260731,
+      "orthogonality_max_abs_float64": 3.1086244689504383e-15,
+      "orthogonality_max_abs_float32": 4.76837158203125e-07,
+      "explained_variance_total": 0.2060631909174545,
+      "top_eigenvalues": [
+        0.007935230722181295,
+        0.006195013107047858,
+        0.005807897280560268,
+        0.004430363326603429,
+        0.004022755809493803,
+        0.003694815438700291,
+        0.0032057568978709214,
+        0.0029299384700867933,
+        0.002813625525601584,
+        0.00259210478767354
+      ]
+    },
+    "basis_float64_orthogonality_max_abs": 3.1086244689504383e-15
+  },
+  {
+    "case": "beir_multilingual-e5-small_arguana",
+    "documents": 8674,
+    "queries": 1401,
+    "dimension": 384,
+    "d_pub": 96,
+    "candidate_counts": [
+      200,
+      400
+    ],
+    "pca": {
+      "n_fit": 8674,
+      "seed": 20260732,
+      "orthogonality_max_abs_float64": 2.9976021664879227e-15,
+      "orthogonality_max_abs_float32": 3.5762786865234375e-07,
+      "explained_variance_total": 0.22593496777942274,
+      "top_eigenvalues": [
+        0.008792777358168948,
+        0.006385217781773584,
+        0.006074311600328502,
+        0.004469834454612832,
+        0.0038497586769128183,
+        0.003667005001103573,
+        0.003459794423692581,
+        0.0031550071533990556,
+        0.002910369671935635,
+        0.002871280800253174
+      ]
+    },
+    "basis_float64_orthogonality_max_abs": 2.9976021664879227e-15
+  },
+  {
+    "case": "beir_multilingual-e5-base_scifact",
+    "documents": 5183,
+    "queries": 300,
+    "dimension": 768,
+    "d_pub": 192,
+    "candidate_counts": [
+      200,
+      400
+    ],
+    "pca": {
+      "n_fit": 5183,
+      "seed": 20260733,
+      "orthogonality_max_abs_float64": 3.191891195797325e-15,
+      "orthogonality_max_abs_float32": 5.960464477539062e-07,
+      "explained_variance_total": 0.2214491130790856,
+      "top_eigenvalues": [
+        0.010208819282780161,
+        0.005236696284843896,
+        0.004608994625741099,
+        0.0042697526107939865,
+        0.0036603456455715985,
+        0.0033387205976340164,
+        0.003026807356847918,
+        0.002804364432897993,
+        0.0026508298965519906,
+        0.0025325684977671814
+      ]
+    },
+    "basis_float64_orthogonality_max_abs": 3.191891195797325e-15
+  },
+  {
+    "case": "beir_multilingual-e5-base_nfcorpus",
+    "documents": 3633,
+    "queries": 323,
+    "dimension": 768,
+    "d_pub": 192,
+    "candidate_counts": [
+      200,
+      400
+    ],
+    "pca": {
+      "n_fit": 3633,
+      "seed": 20260734,
+      "orthogonality_max_abs_float64": 2.6645352591003757e-15,
+      "orthogonality_max_abs_float32": 5.960464477539062e-07,
+      "explained_variance_total": 0.21983043668896018,
+      "top_eigenvalues": [
+        0.008604316274787971,
+        0.006648391642494163,
+        0.005694061498772444,
+        0.004715767587050372,
+        0.00416787088871902,
+        0.0037891847426415803,
+        0.0035326095744878908,
+        0.0033319233024751834,
+        0.0031980336977557194,
+        0.0028589516958511395
+      ]
+    },
+    "basis_float64_orthogonality_max_abs": 2.6645352591003757e-15
+  },
+  {
+    "case": "beir_multilingual-e5-base_arguana",
+    "documents": 8674,
+    "queries": 1401,
+    "dimension": 768,
+    "d_pub": 192,
+    "candidate_counts": [
+      200,
+      400
+    ],
+    "pca": {
+      "n_fit": 8674,
+      "seed": 20260735,
+      "orthogonality_max_abs_float64": 2.7929047963226594e-15,
+      "orthogonality_max_abs_float32": 4.76837158203125e-07,
+      "explained_variance_total": 0.23623707771559393,
+      "top_eigenvalues": [
+        0.008262836547388044,
+        0.006243467279194505,
+        0.005701956297148568,
+        0.004658336292915161,
+        0.004536472833456699,
+        0.003985958736275979,
+        0.0034587085641829777,
+        0.0032394216645853986,
+        0.003078380711433079,
+        0.003016506757719307
+      ]
+    },
+    "basis_float64_orthogonality_max_abs": 2.7929047963226594e-15
+  },
+  {
+    "case": "miracl_multilingual-e5-small_sw",
+    "documents": 131924,
+    "queries": 482,
+    "dimension": 384,
+    "d_pub": 96,
+    "candidate_counts": [
+      200,
+      400
+    ],
+    "pca": {
+      "n_fit": 131924,
+      "seed": 20260736,
+      "orthogonality_max_abs_float64": 1.9984014443252818e-15,
+      "orthogonality_max_abs_float32": 4.76837158203125e-07,
+      "explained_variance_total": 0.24758361326790027,
+      "top_eigenvalues": [
+        0.011639144849791805,
+        0.00919231904539907,
+        0.007891868766770924,
+        0.006546025190385057,
+        0.00468875010956763,
+        0.0041793791620394335,
+        0.0038682056143703675,
+        0.0032495367968052797,
+        0.0031854373175826435,
+        0.002864585310321127
+      ]
+    },
+    "basis_float64_orthogonality_max_abs": 1.9984014443252818e-15
+  },
+  {
+    "case": "miracl_multilingual-e5-small_bn",
+    "documents": 297265,
+    "queries": 411,
+    "dimension": 384,
+    "d_pub": 96,
+    "candidate_counts": [
+      200,
+      400
+    ],
+    "pca": {
+      "n_fit": 200000,
+      "seed": 20260737,
+      "orthogonality_max_abs_float64": 2.55351295663786e-15,
+      "orthogonality_max_abs_float32": 3.5762786865234375e-07,
+      "explained_variance_total": 0.2749077821196501,
+      "top_eigenvalues": [
+        0.010247393170057371,
+        0.00868009875038608,
+        0.006437518922667322,
+        0.006041674122078563,
+        0.005149747686025222,
+        0.004823426057623926,
+        0.004474090200133178,
+        0.004109614349403382,
+        0.0036592620167378415,
+        0.0032999791601123238
+      ]
+    },
+    "basis_float64_orthogonality_max_abs": 2.55351295663786e-15
+  },
+  {
+    "case": "miracl_multilingual-e5-base_sw",
+    "documents": 131924,
+    "queries": 482,
+    "dimension": 768,
+    "d_pub": 192,
+    "candidate_counts": [
+      200,
+      400
+    ],
+    "pca": {
+      "n_fit": 131924,
+      "seed": 20260738,
+      "orthogonality_max_abs_float64": 3.615163723935666e-15,
+      "orthogonality_max_abs_float32": 4.76837158203125e-07,
+      "explained_variance_total": 0.2653603969605566,
+      "top_eigenvalues": [
+        0.012070512055610657,
+        0.008881005040074306,
+        0.008311210932467708,
+        0.006728881310276997,
+        0.005153584996053174,
+        0.0047862342012165125,
+        0.004085201656665096,
+        0.0037886031579250166,
+        0.0037469059410740733,
+        0.003254420570412696
+      ]
+    },
+    "basis_float64_orthogonality_max_abs": 3.615163723935666e-15
+  },
+  {
+    "case": "miracl_multilingual-e5-base_bn",
+    "documents": 297265,
+    "queries": 411,
+    "dimension": 768,
+    "d_pub": 192,
+    "candidate_counts": [
+      200,
+      400
+    ],
+    "pca": {
+      "n_fit": 200000,
+      "seed": 20260739,
+      "orthogonality_max_abs_float64": 3.552713678800501e-15,
+      "orthogonality_max_abs_float32": 4.76837158203125e-07,
+      "explained_variance_total": 0.28923230893406354,
+      "top_eigenvalues": [
+        0.010442350342945755,
+        0.008191547429191152,
+        0.00725453045879476,
+        0.005693189574455177,
+        0.005242910383547128,
+        0.0048753839369335035,
+        0.004209658316175718,
+        0.004031291958448656,
+        0.0038567061001047393,
+        0.003695476292407949
+      ]
+    },
+    "basis_float64_orthogonality_max_abs": 3.552713678800501e-15
+  }
+]

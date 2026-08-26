@@ -7,8 +7,8 @@
   ],
   "dataset": "SciFact",
   "embedding_cache": {
-    "multilingual-e5-small": "<SHARD_DATA>/multilingual-e5-small_scifact.npz",
-    "multilingual-e5-base": "<SHARD_DATA>/multilingual-e5-base_scifact.npz"
+    "multilingual-e5-small": "D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb\\multilingual-e5-small_scifact.npz",
+    "multilingual-e5-base": "D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb\\multilingual-e5-base_scifact.npz"
   },
   "seeds": [
     11,

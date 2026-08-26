@@ -3,7 +3,7 @@
 Re-runs the self-retrieval utility probe but keeps the per-query top-1 hit
 outcomes, so the SHARD-vs-baseline and SHARD-vs-raw comparisons carry a
 paired bootstrap CI on the Acc@1 delta and an exact McNemar test, rather than
-point estimates alone (reviewer request). SHARD uses the canonical operating
+point estimates alone (evaluation requirement). SHARD uses the canonical operating
 point d_pub=d/4, K_cands=200.
 """
 import sys as _sys

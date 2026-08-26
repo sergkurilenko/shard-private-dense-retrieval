@@ -1,0 +1,18 @@
+{
+  "e5-small": {
+    "documents": {
+      "path": "D:\\PHD\\research\\RES1\\notebooks\\_corpus_cache\\E_docs_e5small_1000000.npy",
+      "bytes": 1536000128,
+      "mtime_ns": 1777527417336097400,
+      "sha256": "42073bef4b29e8980ab2e489c641b01ceccf60b08def20641f316de82a916f3a"
+    },
+    "queries": {
+      "path": "D:\\PHD\\research\\RES1\\notebooks\\_corpus_cache\\E_queries_e5small_self_q500.npy",
+      "bytes": 768128,
+      "mtime_ns": 1777527417675278100,
+      "sha256": "ad77647a3c76d969a1460f04ecb26752c27da0263b3a5c790683226c6767ab4e"
+    },
+    "selected_pool_global_ids_sha256": "8d9345bd83c2bd403eb036a5a4a68f0d844f70bd60908923e4b0cbe4e1aefebc",
+    "selected_pool_rows": 50000
+  }
+}

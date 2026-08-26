@@ -23,7 +23,7 @@
   "large_query_limit": 1000,
   "hungarian_max_n": 2000,
   "anchor_fractions": "0.01,0.1",
-  "dataset_path": "<SHARD_DATA>/E_docs_e5small_1000000.npy",
+  "dataset_path": "D:\\PHD\\research\\RES1\\notebooks\\_corpus_cache\\E_docs_e5small_1000000.npy",
   "dataset_sha256": null,
   "git_head_before_run": "23455bee1acf59fa08f5f7900dc895facadcbb11",
   "python": "3.12.3 (tags/v3.12.3:f6650f9, Apr  9 2024, 14:05:25) [MSC v.1938 64 bit (AMD64)]",

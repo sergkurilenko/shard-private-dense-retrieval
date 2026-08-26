@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 Sergey Kurilenko
+Copyright (c) 2026 Sergei Kurilenko
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -20,6 +20,5 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-This MIT license covers source code and repository documentation. The
-manuscript text and original article figures are covered by
-LICENSE-MANUSCRIPT (Creative Commons Attribution 4.0 International).
+Note: this license covers the source code and documentation. The manuscript
+text and figures under paper/ are (c) the author, all rights reserved.

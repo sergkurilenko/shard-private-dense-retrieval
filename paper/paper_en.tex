@@ -15,12 +15,7 @@
 \usepackage{array}
 \usepackage{microtype}
 \usepackage{xcolor}
-\usepackage{xurl}
 \usepackage[hidelinks,colorlinks=false]{hyperref}
-\hypersetup{
-  pdftitle={SHARD: cell-keyed residual splitting for alignment-resistant private dense retrieval},
-  pdfauthor={Sergey Kurilenko}
-}
 \usepackage{enumitem}
 \usepackage{caption}
 \usepackage{float}
@@ -46,9 +41,9 @@
 \newtheorem{hypothesis}{Empirical Hypothesis}
 \newtheorem{corollary}{Corollary}
 
-\title{\textbf{SHARD: cell-keyed residual splitting for
-alignment-resistant private dense retrieval}}
-\author{Sergey Kurilenko\\
+\title{\textbf{SHARD: Cell-Keyed Residual Splitting for
+Compartmentalized Alignment in Dense Retrieval}}
+\author{Sergei Kurilenko\\
 \small Moscow Institute of Physics and Technology\\
 \small \texttt{sergkurilenko@gmail.com}}
 \date{\today}
@@ -58,1331 +53,584 @@ alignment-resistant private dense retrieval}}
 
 \begin{abstract}
 \noindent
-Dense retrieval systems expose document geometry when vector stores are
-compromised, and a global protective transform can often be aligned from
-known pairs. We study \textsc{Shard}, which splits PCA coordinates into a
-short routing prefix and a residual protected by independent cell-local
-orthogonal keys. It supports CKKS ciphertext--plaintext reranking but is
-evaluated as a leakage trade-off, not a cryptographic document-privacy
-guarantee.
+A compromised dense-retrieval store exposes geometry useful for record
+linkage, reference lookup and inversion. We study \textsc{Shard}, which
+separates a public routing prefix from a residual encoded under independent
+cell-local orthogonal keys. With centred document coordinates and an
+uncentred scoring query, full-basis candidate scores are rank-equivalent to
+raw dot products; shortlist selection remains a separate source of loss.
 
-Corrected scoring uses $V^\top(x-\mu)$ for documents and $V^\top q$ for
-queries, preserving raw ranking up to a query-dependent constant. Across ten
-BEIR/MIRACL configurations it reproduces raw nDCG@10 and recall, whereas
-centring both sides loses up to $0.080$ nDCG. Cell keys spread diffuse
-known-pair evidence across compartments, but minimum-norm alignment recovers
-useful signal far below full key rank, so there is no hard de-anonymisation
-threshold.
+That distinction produces a mixed utility result. At the primary
+$K=200$, equal-case macro nDCG@10 changes by $-0.0027$ and meets a frozen
+$0.01$ non-inferiority margin, whereas Recall@100 changes by $-0.0196$ and
+fails its $0.02$ margin. After Holm correction, only $7/10$ nDCG and $3/10$
+recall cases pass. At $K=400$, both macro tests pass, but only $7/10$ and
+$6/10$ case decisions do.
 
-Real CKKS confirms a maximum score error of $2.29\times10^{-6}$ and no top-1
-flips; block packing cuts query upload by $74$--$87\%$ but raises in-process
-p50 latency by $14$--$26\%$. In a strengthened GTR case, an unknown key lowers
-token-F1 from $.665$ to $.242$; a wide prefix and eight pairs restore much.
-Under $25$--$90\%$ release overlap, the unchanged prefix and clean residual
-norm link persistent rows with R@1 at least $0.9996$, although cell-Gram
-linkage degrades under heavy churn. A formally calibrated Gaussian release
-gives nDCG@10 at most $0.011$ at $\varepsilon=1$; its only three strict
-utility matches occur at $\varepsilon=32768$ with linkage R@1 at least
-$0.995$. \textsc{Shard} therefore preserves retrieval and compartmentalises
-alignment evidence, but does not provide DP, unlinkability, or cancellable
-templates.
+The security audit is likewise bounded. A hash-disjoint auxiliary-split observer
+raises residual cosine from approximately zero to $0.225$ with eight in-cell
+pairs and $0.529$ with 64, yet independent semantic lookup remains at the
+public-prefix level. An 81-structure prefix/partition ablation exposes
+utility--leakage--cost trade-offs rather than a dominant design. Partial
+alignment, cross-release linkage and text outcomes further show that
+targeted anchors, the prefix, norms and within-cell Gram geometry remain
+informative. A measured local block-SIMD CKKS path protects numerical query
+values but not candidates or access patterns. \textsc{Shard} is therefore a
+measured alignment-compartmentalisation mechanism, not an unlinkable,
+differentially private or end-to-end private search primitive.
 \end{abstract}
 
 \textbf{Keywords:}
-dense retrieval, embedding privacy, alignment attacks, cross-release linkage,
-homomorphic encryption, CKKS, block-SIMD.
+dense retrieval, embedding leakage, alignment attacks, geometric
+compartmentalisation, cross-release linkage, homomorphic encryption, CKKS.
 
 % =====================================================================
 \section{Introduction}
 % =====================================================================
 
-The privacy of vector representations of text---``embeddings''---has become
-a first-class concern in production retrieval systems. Dense retrievers
-(DPR \cite{ref_dpr}, ColBERT \cite{ref_colbert}) and state-of-the-art
-encoders (Sentence-BERT \cite{ref_sbert}, multilingual-E5 \cite{ref_e5},
-GTR \cite{ref_gtr}, BGE-M3 \cite{ref_bgem3}) push the per-document
-representation through a
-$\sim 10^2$-dimensional bottleneck that nevertheless preserves enough
-information to reconstruct the original text with high BLEU~\cite{ref_bleu}.
-\textsc{Vec2Text} \cite{ref_vec2text} reports
-$\mathrm{BLEU} \approx 97.3\%$ on $32$-token inputs when the attacker has
-query access to the encoder; \textsc{GEIA}~\cite{ref_geia} and
-\textsc{TEIA}~\cite{ref_teia} show that even snapshot attacks
-(an adversary with read access to the vector database) recover personally
-identifiable information at high rates. For Retrieval-Augmented Generation
-pipelines whose vector stores typically contain customer support tickets,
-internal corporate documents and personal data, this rule of thumb---``a
-leak of the embedding is a leak of the text''---is now well documented
-\cite{ref_rag,ref_zeng_rag}.
+Dense retrieval turns documents into compact vectors whose geometry is useful
+for search and useful to an attacker. Modern inversion studies show that text
+embeddings can reveal lexical, semantic, and identifying information under
+query-access, snapshot, transfer, and few-shot settings
+\cite{ref_vec2text,ref_geia,ref_teia,ref_algen,ref_zsinvert,ref_lago}.
+The risk is relevant to vector stores used for customer records, internal
+documents, and retrieval-augmented generation, where a database compromise
+can expose both individual vectors and relations among them
+\cite{ref_rag,ref_zeng_rag,ref_song_leak}.
 
-The defensive landscape is bracketed by two extremes that, individually,
-do not satisfy industrial requirements. Differential privacy
-\cite{ref_dwork,ref_dpsgd} adds calibrated noise per-record but, in the
-naive coordinate-Gaussian formulation on retrieval-quality embeddings, it
-faces a difficult operating-point choice: mild noise preserves much of the
-nearest-neighbour geometry, while stronger noise destroys ranking quality
-long before the privacy budget reaches a level considered useful.
-Fully homomorphic encryption \cite{ref_ckks,ref_openfhe}
-allows arbitrary computation on ciphertexts, but the
-ciphertext-ciphertext (ct-ct) regime is too expensive for top-$k$ search
-across $10^6$ documents.
+Cryptographic and statistical mechanisms protect different parts of this
+pipeline. CKKS can conceal numerical query values during reranking
+\cite{ref_ckks,ref_tenseal}, but it does not conceal a plaintext document
+index, candidate identifiers, or repeated-query access patterns. Differential
+privacy supplies a formal release guarantee only after the adjacency
+relation, clipping rule, sensitivity, and privacy accountant have been fixed
+\cite{ref_dwork,ref_analytic_gaussian}. Lightweight rotations and
+quantisation are cheaper, yet their protection is empirical: they preserve
+invariants and can often be aligned from known pairs.
 
-\paragraph{The weak axis of global-linear defences.} Between the two
-extremes sits a popular lightweight middle ground: compress the collection
-onto a data-dependent SVD subspace, apply a single secret orthogonal
-rotation, publish an approximate-nearest-neighbour (ANN) index, and rerank
-the encrypted query under CKKS. We first measure this global-linear stack
-and confirm that its protection lives on \emph{one weak axis}---the
-protected store is a single globally-aligned geometry. Concretely
-(Section~\ref{sec:experiments}): a known-plaintext orthogonal Procrustes
-attack recovers the secret rotation with about $k=d/2$ anchors, after which
-an overlapping reference corpus yields near-exact paragraph recovery
-($99.8\%$ top-1); the public product-quantisation index preserves a mean
-cosine of $0.95$ and $67\%$ of exact top-10 neighbours; and a truncated
-rerank can lose quality on real IR. A corrected scoring audit in this paper
-separates two effects that the earlier implementation conflated: centring the
-query as well as the documents costs $0.9$--$7.4$ nDCG points, while the
-remaining half-PCA truncation gap ranges from approximately $0$ to $5.3$
-points across the evaluated BEIR and MIRACL cells. These are
-exactly the weaknesses that modern few-shot alignment \cite{ref_algen},
-zero-shot inversion \cite{ref_zsinvert} and unsupervised cross-space
-translation \cite{ref_vec2vec} attacks exploit: a single global map is, in
-the end, alignable.
+Our earlier system occupied this lightweight middle ground. It combined SVD
+truncation, one global secret rotation, a public product-quantisation index,
+and ciphertext--plaintext CKKS reranking
+\cite{ref_vkit,ref_alpha}. That architecture and its parameter search are not
+new here. They serve only as a foil because a single released geometry has a
+single failure point: once the global map is aligned, the same evidence
+transfers throughout the store.
 
-\paragraph{\textsc{Shard}: an attack-aware geometric transform.} We
-introduce \textsc{Shard}, a family of retrieval-preserving protective
-transforms designed against the alignment and index-leakage attack surface
-rather than against a distortion surrogate such as $\sigma_{rec}$ (which,
-as we and others show, is not a privacy metric). The construction
-(Section~\ref{sec:shard}) keeps the CKKS/ct-pt machinery of the baseline
-but replaces its single global geometry. The construction itself is quick to state. We rotate the
-centred embedding and split it into a short \emph{public} prefix $u$---the
-top-$d_{\mathrm{pub}}$ PCA directions, which carry coarse stage-1
-retrieval---and a \emph{private} residual $r$. The residual is sharded into
-$C$ coarse cells defined by $u$, and each cell is turned by its own secret
-orthogonal key $H_c$. The experiments sample dense Haar-like keys by Gaussian
-QR, so that the server only stores $z_i = H_{c(i)} r_i$. Reranking then happens under CKKS in
-the residual space, where the per-cell keys cancel,
-$\langle H_c r_q, z_i\rangle=\langle r_q, r_i\rangle$ in plaintext algebra;
-CKKS then evaluates the same identity approximately. The single knob $C$
-interpolates between a full-dimensional single-residual-key control
-($C{=}1$) and per-document micro-keys
-($C{=}N$).
+\textsc{Shard} replaces that global residual orientation with cell-local
+ones. A full PCA coordinate is divided into a short public prefix used for
+routing and a keyed residual. Documents assigned to the same public cell
+share an orthogonal residual key; different cells do not. The query is
+transformed separately for every active cell, and the common key cancels in
+the query--document inner product. This retains the exact full-dimensional
+score in plaintext algebra while distributing a diffuse stream of known pairs
+among cells.
 
-The geometric evaluation begins with two constructive findings. First, the
-corrected full-dimensional split score preserves raw
-ranking on all ten BEIR/MIRACL encoder--dataset cells; in the plaintext
-experiment, the remaining measured utility gap comes from stage-1 shortlist
-recall. Second, cell keys compartmentalise
-known-pair evidence. A diffuse leak gives each cell fewer anchors, so the
-recoverable anchor-span rank and the resulting cosine/re-identification curve
-grow more slowly as $C$ increases. This effect is continuous, however:
-minimum-norm linear alignment extracts useful signal far below full rank, so
-there is no $d_{\mathrm{priv}}$ privacy barrier and no claim that subthreshold
-records remain unidentified.
+That positive statement is intentionally limited. A known-pair set identifies
+the secret action on its observed span even when it cannot identify a generic
+full orthogonal key. The public prefix remains a stable semantic channel,
+orthogonal transforms preserve residual norms, and shared cell keys preserve
+within-cell Gram geometry. A targeted observer can also concentrate anchors
+in one cell. The scientific question is therefore not whether SHARD makes
+embeddings ``private,'' but how utility, partial alignment, semantic leakage,
+linkage, and online cost change when one globally alignable residual space is
+replaced by several local ones.
 
-The limiting findings are just as important. The short prefix exposes less global neighbour structure than the
-baseline's public half-space, but the server still sees a meaningful coarse
-index and exact within-cell Gram geometry. Independent re-keying therefore
-does not make snapshots unlinkable. At $N=10{,}000$, a row-wise cross-key
-cosine test is near chance, yet norm assignment, Gram signatures and the
-unchanged prefix link almost every persistent record. Insert/delete churn
-weakens Gram matching at low overlap, but prefix and clean residual-norm R@1
-remain above $0.9996$; micro-keys remove shared residual edges without closing
-those two channels.
+The revision addresses this question with three complementary forms of
+evidence. First, it checks the score identity and evaluates the actual
+two-stage shortlist rather than treating algebraic equivalence as an
+end-to-end guarantee. Second, it evaluates observers below full key rank,
+including learned and reference-assisted attacks, and tests whether the
+findings survive changes to the prefix and partition. Third, it audits the
+full disclosed view across release epochs and measures the local CKKS
+execution path without extending those measurements to an unimplemented
+network service.
 
-The systems and privacy baselines add two less convenient but important
-findings. Real CKKS/block-SIMD execution preserves ranking to numerical
-precision and cuts query upload by $74$--$87\%$, yet increases median latency
-in the tested TenSEAL layout because every candidate still returns a separate
-ciphertext. A formally calibrated Gaussian release, meanwhile, has no
-evaluated point that combines SHARD-matched utility with resistance to clean
-native-gallery linkage. In a strengthened GTR/Vec2Text outcome test, hiding
-the cell key lowers mean token-F1 from $.665$ to $.242$, but the wide public
-prefix and eight known pairs restore much of that loss. These results do not
-turn SHARD into DP or into a
-cryptographic document store; they make the boundary of the contribution
-measurable.
+\begin{table}[tbp]
+\centering
+\caption{Separation between the previously published global-linear system
+and the contribution evaluated in this manuscript. ``Current'' does not mean
+that every property is favourable: several current results are explicit
+failure cases.}
+\label{tab:new-vs-prior}
+\small
+\begin{tabular}{@{}p{0.31\linewidth}p{0.27\linewidth}p{0.34\linewidth}@{}}
+\toprule
+Component & Status & Role in this manuscript \\ \midrule
+SVD/PCA truncation, one global rotation, public PQ, and ct--pt CKKS reranking
+& Prior work~\cite{ref_vkit,ref_alpha}
+& Compact foil; implementation details are attributed and deferred to
+Appendix~\ref{app:baseline}. \\
+Cell-keyed residual split and cell-specific query transform
+& Current construction
+& Replaces one global residual orientation by local compartments. \\
+Centred-document / uncentred-query scoring correction
+& Current audit
+& Establishes full-dimensional rank equivalence in exact arithmetic and
+separates scoring from shortlist loss. \\
+Anchor-span recovery without a full-rank gate
+& Current attack analysis
+& Tests useful alignment before complete key identification. \\
+Frozen adaptive attack with a hash-disjoint auxiliary reference split
+& Current evaluation
+& Recovers residual geometry while showing that disjoint semantic lookup is
+already dominated by the public prefix. \\
+Frozen 81-structure prefix/partition ablation
+& Current evaluation
+& Tests whether utility, public leakage, alignment and active-cell cost are
+specific to one PCA/k-means design. \\
+Cross-release, churn, formal Gaussian, and measured SHARD CKKS audits
+& Current evaluation
+& Delimits unlinkability, formal-privacy, and systems interpretations. \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\noindent
-The global-linear baseline characterisation (alignment, PQ leakage,
-BEIR-truncation loss, and the calibrated-noise diagnostic that
-$\sigma_{rec}$ is not a privacy metric) is retained in
-Section~\ref{sec:experiments} as the foil that motivates \textsc{Shard},
-together with the CKKS ct-pt path that both schemes share. The earlier short
-paper introduced a random-projection hybrid~\cite{ref_vkit}; the subsequent
-global-linear study replaced that projection with the disclosed SVD/PQ
-geometry and supplied the reproducible CKKS parameter selection and leakage
-audit~\cite{ref_alpha}. \textsc{Shard} is the attack-aware successor that
-replaces the single global secret axis.
+The contribution is thus a construction plus an adversarial audit. We prove
+only the score identity and elementary span statements needed to interpret
+the experiments. We do not claim a new cryptographic primitive, a hardness
+result, differential privacy for SHARD, access-pattern privacy, or
+cancellable templates. This distinction also governs the language used
+below: CKKS provides \emph{query-value confidentiality} under the stated
+server model, whereas the document-side transform provides only measured
+\emph{geometric compartmentalisation}.
 
-\paragraph{Contributions relative to prior work.} The global-linear
-baseline---SVD truncation, a secret rotation, a public ANN index and ct-pt
-CKKS reranking---together with the reproducible CKKS parameter selection are
-\emph{not} new here: the exact comparison system is the prior global-linear
-study~\cite{ref_alpha}, preceded by the random-projection prototype in
-\cite{ref_vkit}. We reproduce it only as the comparison setting. Relative to
-that prior work, this
-paper begins with the \textsc{Shard} cell-keyed residual split and its
-rank-preserving scoring correction (Section~\ref{sec:shard}). It then follows
-the construction through the failure modes that determine its honest scope:
-anchor-span recovery below full key rank (Section~\ref{ssec:shard-align});
-public-prefix, norm and within-cell leakage, including the micro-key limit and
-release churn (Sections~\ref{ssec:shard-leak} and~\ref{ssec:shard-micro}); and
-an overlap-reference lookup (Section~\ref{ssec:shard-ref}). The empirical case
-is completed by a two-encoder, ten-cell BEIR/MIRACL utility audit, an actual
-TenSEAL block-SIMD implementation, a formally accounted Gaussian-release
-baseline, and a learned text-level outcome. Everything else is reproduced
-baseline context, condensed and attributed accordingly.
-
-\paragraph{Hypotheses.} The study is organised around four testable
-hypotheses. \textbf{(H1)} Under diffuse disclosure, increasing $C$ lowers
-the in-cell anchor rank and shifts partial-alignment recovery curves, without
-creating a hard full-rank threshold. \textbf{(H2)} The corrected
-full-dimensional split score preserves raw ranking, while half-PCA truncation
-may still lose graded retrieval quality. \textbf{(H3)} In the measured
-settings, the short prefix exposes less exact-neighbour structure than a
-public half-space PQ index, while shortlist recall is evaluated separately.
-\textbf{(H4)} Pairwise cross-key cosine is an
-insufficient unlinkability test because prefix, norm and Gram invariants can
-link re-keyed snapshots. The experiments of
-Section~\ref{sec:experiments} test each in turn. These hypotheses concern the
-geometric construction; the CKKS, formal-DP and churn studies are
-complementary implementation and robustness audits.
-
-\paragraph{Security-claim discipline.} \textsc{Shard} is an attack-aware
-\emph{geometric} defence, not a cryptographic privacy guarantee, and every
-claim below should be read as holding \emph{in the measured setting and
-against the studied attacker families}. The earlier baseline prototype uses
-CKKS to protect numerical query values and returned scores. Here SHARD also
-reuses that path in an actual TenSEAL implementation, so numerical error,
-serialization volume and phase latency are measured rather than inferred.
-This is still a single-process workstation benchmark, not a networked-service
-claim. The document side is geometrically transformed, not proven secure, and
-access patterns together with an overlapping public reference corpus remain
-exposed channels that we measure rather than close.
-
-\paragraph{Notation.} To avoid the overloading of the symbol $N$, we use
-$N_{\mathrm{poly}}$ for the CKKS polynomial-modulus degree,
-$N_{\mathrm{docs}}$ for the corpus size, and $K_{\mathrm{cands}}$ for the
-stage-1 short-list length throughout.
-
-\paragraph{An elementary proxy bound.} We state a one-line projection
-bound (Proposition~\ref{lemma:proj-l2}): any decoder whose image is
-constrained to $\mathrm{span}(V_k)$ has $L_2$ reconstruction error at
-least $\|\mathbf{x}_\perp\|_2$. This is a Pythagorean fact, not a security
-theorem; we use it only to make $\sigma_{rec}$ a precise distortion proxy
-within that decoder class. Its empirical relation to the BLEU of an
-off-the-shelf \textsc{Vec2Text} attack is reported as Empirical
-Hypothesis~\ref{hyp:bleu}.
-
-\paragraph{Roadmap.} Section~\ref{sec:related} reviews related
-literature; Section~\ref{sec:threat} states the threat model;
-Section~\ref{sec:method} describes the global-linear baseline (the foil)
-and the shared CKKS/ct-pt machinery;
-Section~\ref{sec:lemma} an elementary projection bound;
-Section~\ref{sec:shard} introduces \textsc{Shard};
-Section~\ref{sec:experiments} reports the baseline characterisation and the
-expanded \textsc{Shard} evaluation: corrected utility, partial alignment,
-public-index leakage, measured CKKS, cross-release linkage with churn, a
-formal Gaussian release, learned text inversion, and reference lookup;
-Section~\ref{sec:discussion} discusses limitations and open work.
-Appendix~\ref{app:baseline} condenses the baseline inversion analyses
-that overlap with the global-linear paper~\cite{ref_alpha}.
+The remainder of the paper follows that distinction. Section~\ref{sec:related}
+positions the work against inversion, representation defences, encrypted
+search, and deliberately useful prefixes. Section~\ref{sec:threat} fixes the
+disclosed view and non-claims. Section~\ref{sec:shard} presents SHARD before
+the compact global-linear foil in Section~\ref{sec:method};
+Section~\ref{sec:lemma} records one auxiliary projection fact used only when
+discussing that foil. Section~\ref{sec:experiments} then reports retrieval,
+alignment, semantic-leakage, design, linkage, formal-baseline, and local CKKS
+experiments. The final sections discuss the resulting boundary conditions.
 
 % =====================================================================
 \section{Related Work}\label{sec:related}
 % =====================================================================
 
-\paragraph{Embedding inversion.} \textsc{Vec2Text} \cite{ref_vec2text}
-trains an encoder--decoder model that iteratively rewrites a candidate
-hypothesis until its embedding matches a target vector; on
-$32$-token \textsc{MS-MARCO} inputs the attack achieves
-$\mathrm{BLEU} \approx 97.3\%$ and $\approx 92\%$ exact recovery.
-\textsc{GEIA} \cite{ref_geia} instead trains a generative decoder that maps
-a target embedding to a prompt and reconstructs the whole sentence in a
-single pass. \textsc{TEIA} \cite{ref_teia} removes the need to query the
-victim encoder, training a surrogate inverter that transfers across
-embedding models. Earlier work of Song and
-Raghunathan~\cite{ref_song_leak} already established that embedding models
-leak substantial information about their inputs. Adjacent work on
-membership-inference \cite{ref_shokri} and on extracting training
-texts from large language models \cite{ref_carlini} confirms that the
-risk surface of dense retrievers is broader than the embedding-inversion
-literature alone suggests. The 2025 generation of attacks further
-weakens any defence that relies only on an unknown embedding orientation:
-\textsc{ALGEN} aligns a victim embedding space to an attack space with
-few known pairs and then generates text \cite{ref_algen};
-\textsc{ZSInvert} removes the need for an embedding-specific inversion
-model by using a universal zero-shot decoding strategy
-\cite{ref_zsinvert}; and \textsc{LAGO} extends few-shot inversion to
-cross-lingual settings by coupling alignments across related languages
-\cite{ref_lago}. These papers motivate the alignment experiment in
-Section~\ref{ssec:alignment-pq}: if a secret rotation can be absorbed by
-a small alignment matrix, it must not be described as a security
-guarantee.
+Embedding inversion has progressed from victim-specific decoding to attacks
+that transfer information across models and languages. \textsc{Vec2Text}
+iteratively reconstructs text by decoding and re-embedding
+\cite{ref_vec2text}; \textsc{GEIA} and \textsc{TEIA} study generative and
+transferable reconstruction \cite{ref_geia,ref_teia}. \textsc{ALGEN} uses a
+small number of cross-model pairs before generation
+\cite{ref_algen}, \textsc{ZSInvert} removes the need for a
+victim-specific inversion model but still assumes black-box query access to
+the victim encoder \cite{ref_zsinvert}, and \textsc{LAGO} extends the
+alignment setting across languages \cite{ref_lago}. Work on universal
+embedding geometry demonstrates unpaired translation between model spaces
+and further weakens any assumption that an unknown global orientation is, by
+itself, a durable barrier \cite{ref_vec2vec}. It is not, however, a direct
+attack on independent Haar keys inside SHARD cells. These studies motivate our use of known-pair,
+partial-span, learned-prior, and reference-assisted observers; SHARD does not
+introduce a new text decoder. Reported replication sensitivity further
+motivates our checkpoint-scoped wording for text outcomes
+\cite{ref_v2t_repro}.
 
-\paragraph{Encrypted search and leakage.} A long cryptographic line studies
-search over encrypted data and the leakage it admits by construction.
-Searchable symmetric encryption formalised the efficiency/leakage
-trade-off~\cite{ref_sse}, and structured encryption generalised it to
-encrypted data structures with controlled disclosure~\cite{ref_structenc}.
-A parallel line of leakage-abuse cryptanalysis shows that access-pattern and
-co-occurrence leakage alone can reconstruct queries and
-data~\cite{ref_leakageabuse,ref_accesspattern}. We position \textsc{Shard}
-within this framing rather than against it: CKKS reranking hides the value
-channel, but the public stage-1 index and the per-query access pattern are
-leakage that remains \emph{by construction}, which is why we measure the
-public-index neighbour leakage explicitly and flag access patterns as an
-open channel for composition with a PIR/ORAM-style primitive. A recent
-reproducibility study of \textsc{Vec2Text}~\cite{ref_v2t_repro} corroborates
-that inversion is strong under ideal conditions yet sensitive to sequence
-length and to simple quantisation/noise, consistent with our weak-attacker
-calibration.
-
-\paragraph{Lightweight defences and transformed representations.}
-Recent defences increasingly treat embeddings as representations whose
-geometry can be compressed, transformed or regularised rather than merely
-noised. \textsc{EGuard} uses a projection network with mutual-information
-regularisation to reduce inversion leakage \cite{ref_eguard};
-\textsc{SPARSE} studies concept-aware privacy mechanisms and anisotropic
-noise for embedding inversion resistance \cite{ref_sparse}; and
-nonparametric variational DP work adds bottleneck/noise mechanisms at
-the representation level \cite{ref_nvdp}. Matryoshka-style representation
-learning shows that retrieval utility can be deliberately concentrated in
-prefix subspaces \cite{ref_mrl}, while recent cross-space translation
-work argues that embedding spaces share enough geometry for transfer
-maps to be useful \cite{ref_vec2vec}. \textsc{Shard} builds on both
-observations: it uses a Matryoshka-style prefix as a deliberately coarse
-public channel, precisely because the cross-space-translation literature
-shows that a single global geometry is alignable.
-
-\paragraph{Positioning against the 2025 defense and attack lines.} Two recent
-defenses target different channels than \textsc{Shard}.
-\textsc{STEER}~\cite{ref_steer} is \emph{query-side}: the client learns a
-one-off transform that maps its query into the server's embedding space, so
-the server cannot invert the query---but it does not protect the stored
-documents and its cross-model alignment is approximate.
-\textsc{EntroGuard}~\cite{ref_entroguard} (like \textsc{EGuard}) is a
-\emph{perturbation} defense: it raises the entropy of inverted text under a
-distortion bound, protecting embeddings against trained inversion but at a
-lossy, non-exact reranking cost. On the attack side, \textsc{ZSInvert} and
-the universal geometry of \textsc{vec2vec} make a leaked store
-inversion-prone without victim-specific training---precisely the alignment
-surface \textsc{Shard} hardens. Table~\ref{tab:defense-compare} places these
-lines on common axes. \textsc{Shard} combines a rank-correct geometric split
-with a CKKS-compatible query path, but its document view is linkable through
-the prefix, norms and cell geometry. We therefore avoid an ``only'' or
-end-to-end privacy claim.
+Representation defences operate on several different leakage surfaces.
+\textsc{STEER} transforms a client query into a server embedding space and is
+therefore primarily query-side \cite{ref_steer}. \textsc{EGuard} and
+\textsc{EntroGuard} both reduce inversion through learned or perturbative
+transforms, but on different surfaces: EGuard protects stored document
+representations, whereas EntroGuard perturbs a user's query embedding on the
+end device before cloud retrieval \cite{ref_eguard,ref_entroguard}.
+Perturbation and variational approaches make related privacy--utility trades
+\cite{ref_sparse,ref_nvdp,ref_lyu}. SHARD instead preserves the final
+plaintext dot-product score through paired document/query transforms. This
+does not make its leakage smaller in every sense: exact same-cell geometry,
+stable norms, and a public prefix remain visible. Table~\ref{tab:defense-compare}
+therefore compares protected channels and guarantees rather than presenting a
+single privacy ranking.
 
 \begin{table}[tbp]
 \centering
-\caption{Positioning against recent privacy-preserving retrieval defenses.
-$\checkmark$ provided, $\times$ not addressed, $\sim$ partial/approximate.
-Rank fidelity refers to plaintext scoring; CKKS remains approximate.}
+\caption{Positioning by leakage surface. Rank fidelity refers to plaintext
+scoring, not to shortlist recall or CKKS exactness. ``Empirical'' denotes a
+measured defence rather than a formal privacy guarantee. The STEER, EGuard
+and EntroGuard rows summarize their published scope; those methods are not
+reproduced or numerically ranked in this study.}
 \label{tab:defense-compare}
 \scriptsize
-\setlength{\tabcolsep}{2.2pt}
-\begin{tabular}{@{}lccccl@{}}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{0.18\linewidth}p{0.18\linewidth}p{0.18\linewidth}p{0.17\linewidth}p{0.20\linewidth}@{}}
 \toprule
-Defense & Query priv. & Doc.\ priv. & Rank fidelity & Limited leak & Attacker / cost \\ \midrule
-\textbf{\textsc{Shard}} (ours) & $\sim$ CKKS path & $\sim$ keyed & $\checkmark$ plain. & $\times$ & prefix/norm/Gram; active cells \\
-\textsc{STEER}~\cite{ref_steer} & $\checkmark$ align. & $\times$ & $\sim$ approx. & --- & query inversion; one-off \\
-\textsc{EntroGuard}~\cite{ref_entroguard} & $\times$ & $\sim$ perturb. & $\times$ & $\sim$ & trained EIA; low \\
-\textsc{EGuard}~\cite{ref_eguard} & $\times$ & $\sim$ learned & $\times$ & $\sim$ & trained EIA; low \\
-PQ-only / quantization & $\times$ & $\sim$ lossy & $\times$ & $\sim$ & reconstruction; low \\
-legacy uncalibrated Gaussian & $\times$ & $\sim$ noise & $\times$ & $\times$ & distortion diagnostic; low \\
-analytic Gaussian release~\cite{ref_analytic_gaussian} & $\times$ & $\checkmark$ DP & $\times$ & $\sim$ & formal content DP; high utility cost \\
+Approach & Primary protected channel & Score property & Guarantee & Main residual exposure \\ \midrule
+\textbf{\textsc{Shard}} & Stored residual alignment; CKKS query values
+& Exact full score in plaintext algebra
+& Empirical compartmentalisation
+& Prefix, norm, same-cell Gram, access pattern \\
+\textsc{STEER}~\cite{ref_steer} & Client query
+& Approximate cross-space retrieval
+& Empirical
+& Stored document view \\
+\textsc{EGuard}~\cite{ref_eguard}
+& Stored document representation
+& Utility-constrained, not algebraically exact
+& Empirical
+& Defence- and attacker-dependent \\
+\textsc{EntroGuard}~\cite{ref_entroguard}
+& End-device query embedding
+& Utility-constrained, not algebraically exact
+& Empirical
+& Cloud-side query and access observations \\
+PQ / quantisation & Stored representation size and precision
+& Lossy
+& Empirical
+& Reconstructable codebook geometry \\
+Analytic Gaussian release~\cite{ref_analytic_gaussian}
+& Released document vector
+& Noise-dependent
+& $(\varepsilon,\delta)$-DP under stated adjacency
+& Utility loss and unhidden participation \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{Template criteria and decoupled encoders.}
-Cancellable biometrics \cite{ref_cancellable} require renewability and
-unlinkability, criteria that orthogonal re-keying alone does not satisfy here:
-Experiments~25 and~28 link re-keyed records through invariant features, both
-with and without insert/delete churn. Work on
-retrieval with asymmetric
-document/query encoders \cite{ref_dpr,ref_colbert} shows that the
-document and query sides need not share one geometry---the premise that lets
-\textsc{Shard} transform the stored side and the scoring query consistently.
-Our contribution is the resulting compartmentalisation and, equally, the
-measurement of where it fails the stronger template criteria.
+Matryoshka representation learning shows that useful information can be
+deliberately concentrated in prefixes \cite{ref_mrl}. It is a conceptual
+precedent for a useful routing prefix, not an experimental synonym for taking
+the leading PCA coordinates of an ordinary encoder. Our design makes that
+prefix an explicit public channel and measures the resulting leakage.
+Cancellable-template work supplies the stronger criteria of renewability and
+unlinkability \cite{ref_cancellable}; the cross-release experiments test and
+reject those interpretations for the evaluated orthogonal construction.
 
-\paragraph{Differential privacy for embeddings.} Lyu et al.~\cite{ref_lyu}
-investigate per-coordinate Gaussian noise on dense representations. Our
-formal replacement-adjacency baseline uses analytic Gaussian calibration and
-makes the operating-point tension concrete: at $\varepsilon=1$, nDCG@10 is at
-most $0.011$, while every strict match to corrected SHARD utility occurs at
-$\varepsilon=32768$ with native-gallery linkage R@1 at least $0.995$.
-Random-projection-based privacy
-\cite{ref_jl,ref_liu,ref_kenthapadi} predates modern dense retrieval; the
-data-dependent SVD projection used here is closer to a noise-removal
-technique than to a privacy-preserving DP mechanism, although
-$\sigma_{rec}$ provides a useful proxy quantity.
-
-\paragraph{Homomorphic encryption.} The CKKS scheme~\cite{ref_ckks}
-introduced approximate-arithmetic FHE; OpenFHE \cite{ref_openfhe} and
-TenSEAL~\cite{ref_tenseal} provide production-grade implementations.
-The bootstrapping cost \cite{ref_ckks_bootstrap} pushes practitioners
-to leveled circuits; specialised compilers \cite{ref_eva,ref_chet}
-optimise scale and modulus chains.
-GPU acceleration of CKKS bootstrap \cite{ref_jung_gpu} and Intel HEXL
-\cite{ref_hexl} have made larger leveled circuits feasible.
-
-\paragraph{Hybrid privacy-preserving retrieval.} Tiptoe \cite{ref_tiptoe}
-combines clustering with PIR for query privacy. SealPIR
-\cite{ref_sealpir}, OnionPIR \cite{ref_onionpir} and SimplePIR
-\cite{ref_simplepir} provide single-server PIR with practical query sizes.
-The architecture in this paper is complementary: ct-pt CKKS reranking
-takes care of the value side of the leakage, while access patterns
-remain a separate problem for which PIR/ORAM-like primitives are an
-appropriate composition.
+Encrypted-search research studies stronger query and access-pattern
+guarantees than the geometric document transform considered here.
+Searchable and structured encryption make leakage functions explicit
+\cite{ref_sse,ref_structenc,ref_leakageabuse,ref_accesspattern}, while
+SealPIR, OnionPIR, SimplePIR, and Tiptoe hide retrieval accesses under
+different performance assumptions
+\cite{ref_sealpir,ref_onionpir,ref_simplepir,ref_tiptoe}. CKKS provides the
+value-side arithmetic used in our reranker \cite{ref_ckks,ref_openfhe}, but
+it does not hide which candidates or cells are touched. SHARD is therefore
+complementary to PIR/ORAM-style mechanisms, not a replacement for them.
 
 % =====================================================================
-\section{Threat Model}\label{sec:threat}
+\section{Threat Model and Claim Boundary}\label{sec:threat}
 % =====================================================================
 
-The global-linear baseline and \textsc{Shard} share one threat model, which
-we fix here. It is asymmetric---a \emph{trusted client} (the data owner), an
-\emph{honest-but-curious server}, and a \emph{non-adaptive} baseline
-attacker, strengthened by the \emph{known-plaintext} attacker we use
-throughout the alignment analysis. This is a fat-client, data-owner setting:
-the client runs the encoder, holds all keys, performs stage-1 retrieval
-locally, and the server only reranks under CKKS---a scoping assumption, not
-the only possible deployment. Tables~\ref{tab:threat} and~\ref{tab:claims}
-map the \emph{baseline}'s coverage and claims (the foil);
-Table~\ref{tab:shard-claims} does the same for \textsc{Shard} (the
-contribution, Section~\ref{sec:shard}).
+We study a fat-client, data-owner deployment. The trusted client runs the
+encoder, prepares the collection, holds the PCA state, cell keys, and CKKS
+secret key, and keeps a local copy of the public-prefix routing index. The
+prefix index is intentionally public and may be replicated by the service;
+for the compromise audit we conservatively grant the observer the same
+prefix, cell labels, and keyed residuals. The honest-but-curious server follows
+the reranking protocol but analyses everything it stores and observes.
 
-The setting has three parties. The \emph{client} is the data owner: it runs
-the encoder $E$, generates the secret keys $\mu, V_k, R, sk_{\mathrm{CKKS}}$
-and never shares them, so it is trusted both in software and in key
-management. The \emph{server} runs the search service over the rotated
-database $E_{\mathrm{rot}} \in \mathbb{R}^{N_{\mathrm{docs}} \times k}$ and the
-public PQ artefact; it is honest-but-curious, following the protocol
-faithfully while trying to read textual information out of everything it
-stores and every query it processes. The \emph{attacker}, finally, is at
-minimum non-adaptive---an off-the-shelf \textsc{Vec2Text} model with no
-knowledge of $R$---but against both schemes we grant it considerably more: a
-known-plaintext alignment observer (diffuse and targeted), public-index
-leakage, reference-corpus lookup, rank-deficient Procrustes, minimum-norm and
-regularised linear maps, and cross-release matching from prefix, norm and
-Gram invariants (Sections~\ref{ssec:shard-align} and
-\ref{ssec:shard-micro}). Malicious-server behaviour remains out of scope;
-the learned text-inversion study is reported separately and does not turn the
-geometric tests into a universal adaptive-attacker guarantee.
+For document \(i\), the disclosed static view is
+\((u_i,c(i),z_i)\): a public prefix, a public cell identifier, and a
+cell-keyed residual. At query time the server additionally observes candidate
+identifiers, active cells, ciphertext counts, timing, and repeated-query
+access patterns. It receives encrypted cell-specific residual queries and
+returns encrypted approximate scores. CKKS hides the numerical query values
+and scores from a server without the secret key; it does not hide the static
+document view or access pattern.
 
-\paragraph{Three distinct privacy notions.} A recurring source of
-confusion in hybrid designs is the conflation of \emph{what} is
-protected. We therefore separate three independent notions and tie each to the
-component responsible for it. \emph{Document privacy} is the weakest: the
-plaintext rotated database $E_{\mathrm{rot}}$ is visible to the server,
-protected only by SVD truncation (through the proxy quantity $\sigma_{rec}$)
-and the secret rotation $R$, an empirical obfuscation layer---this is
-\emph{not} a cryptographic protection, and it fails under a known $R$ and, as
-Section~\ref{ssec:alignment-pq} shows, under even a modest known-plaintext
-alignment attack. \emph{Query-value confidentiality} comes from CKKS: the
-numerical scoring vector and returned scores are encrypted, and our measured
-SHARD path keeps the secret key client-side. It still reveals active cells,
-ciphertext counts and candidate identifiers. \emph{Access-pattern
-privacy} is again absent---the candidate IDs reranked per query, and the
-public PQ codes, are not hidden, since CKKS leaves that channel untouched and
-closing it would need composition with a PIR/ORAM-style primitive.
+The evaluated observer is progressively strengthened. It may possess native
+and disclosed known pairs, concentrate those pairs in a target cell, use a
+strictly disjoint or overlapping reference corpus, learn a prior on auxiliary
+data, and compare independently keyed releases with partial population
+overlap. Exact key recovery is not required: any mapping, projection, or
+semantic prediction that improves record recovery counts as an attack. This
+choice reflects the few-shot and transfer literature rather than a
+non-adaptive unknown-rotation baseline.
 
-In particular, the public PQ artefact (codebook + per-document codes,
-trained in the rotated space) is itself a lossy compressed view of
-$E_{\mathrm{rot}}$. Section~\ref{ssec:alignment-pq} quantifies this
-leakage on a controlled sample; the result is strong enough that public
-PQ codes must be treated as a meaningful side channel rather than as a
-harmless index artefact.
-
-Table~\ref{tab:threat} summarises the coverage and
-Table~\ref{tab:claims} maps each claim to the evidence that supports it.
-The diagonal of the coverage table is intentional: ct-pt reranking takes
-care of the value channel, but the access-pattern channel (which document
-IDs are reranked) remains open, and the public-PQ-artefact channel is
-measured as leaky rather than closed. They would require composition with
-a PIR-style primitive and a stronger static-side index protection,
-respectively.
-
-\begin{table}[tbp]
-\centering
-\caption{Threat coverage of the global-linear \emph{baseline} (the foil).
-\textsc{Shard}'s coverage of the same vectors is in
-Table~\ref{tab:shard-claims}.}\label{tab:threat}
-\small
-\begin{tabular}{@{}p{0.42\linewidth}p{0.10\linewidth}p{0.42\linewidth}@{}}
-\toprule
-\textbf{Attack vector} & \textbf{Status} & \textbf{Comment} \\ \midrule
-Snapshot of $E_{\mathrm{rot}}$ without $R$ (off-the-shelf Vec2Text) &
-Partial &
-Heuristic; empirically validated against non-adaptive Vec2Text. \\
-Network interception, leakage of similarity scores &
-Yes &
-CKKS at tc128; $sk$ never leaves the client. \\
-Known $R$ (known-rotation attacker) &
-No &
-Reduces to $\sigma_{rec}$ from SVD truncation only. \\
-Known-plaintext pairs $(\mathrm{text}_i, E_{\mathrm{rot},i})$ &
-No &
-Evaluated in Section~\ref{ssec:alignment-pq}; roughly $k$ pairs
-recover the rotation numerically. \\
-Reference-corpus overlap after known-plaintext alignment &
-Partial &
-Evaluated in Section~\ref{ssec:reference-attack}; overlapping texts are
-recoverable. \\
-Unsupervised cross-space translation attacks &
-No &
-Not evaluated on the baseline; a covariance control is not treated as a full
-translation attack. \\
-Adaptive / learned alignment decoder &
-Partial &
-Experiment~29 applies the official pretrained GTR Vec2Text corrector to raw,
-SHARD and partially aligned views. A SHARD-specific trained or universal
-decoder remains unevaluated (Section~\ref{ssec:shard-text}). \\
-Malicious server (protocol deviation, substitution) &
-No &
-Verifiable computation / TEEs are an orthogonal addition. \\
-Access-pattern leakage on candidate IDs &
-No &
-CKKS hides values, not access patterns; requires PIR/ORAM. \\
-Leakage from the public PQ artefact (rotated-space codes) &
-Partial &
-Evaluated in Section~\ref{ssec:alignment-pq}; neighbour structure is
-substantially preserved, so this remains an exposed channel. \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{table}[tbp]
-\centering
-\caption{\emph{Baseline} claims vs.\ evidence (the foil): which statements
-about the global-linear stack are demonstrated and which are deliberately
-\emph{not} claimed. \textsc{Shard}'s claims are in
-Table~\ref{tab:shard-claims}.}
-\label{tab:claims}
-\small
-\begin{tabular}{@{}p{0.40\linewidth}p{0.54\linewidth}@{}}
-\toprule
-\textbf{Claim} & \textbf{Evidence / status} \\ \midrule
-CKKS hides query values and scores from the server &
-Cryptographic construction; parameters from~\cite{ref_alpha}
-(Sec.~\ref{ssec:crypto-detail}); query privacy is cryptographic. \\
-ct-pt is faster than ct-ct for the reranking &
-Established in~\cite{ref_alpha} ($1.7\times$ at the auto-tuned
-configuration); reused unchanged. \\
-Secret rotation helps against \emph{off-the-shelf}, non-adaptive
-Vec2Text & Appendix~\ref{ssec:vec2text}; effect holds only for the
-tested weak-attacker configuration. \\
-Aligned off-the-shelf Vec2Text recovers text/PII after Procrustes &
-Appendix~\ref{ssec:adaptive-inversion}: \textbf{not observed} in the
-memory-capped RTX~4090 run, but the raw baseline is also near the
-reconstruction floor, so this is not a proof of security. \\
-Secret rotation is robust to known-plaintext alignment &
-\textbf{False}; Section~\ref{ssec:alignment-pq} shows near-exact
-recovery with about $k$ known pairs. \\
-Public PQ codes are harmless metadata &
-\textbf{False}; Section~\ref{ssec:alignment-pq} shows substantial
-reconstruction and nearest-neighbour leakage. \\
-The protective wrapper preserves ranking in $\mathrm{span}(V_k)$ &
-Metric-preserving, Pearson $>0.9999$~\cite{ref_alpha} (recap Sec.~\ref{ssec:projection-baselines}). \\
-SVD truncation improves \emph{Acc@1} (a ``denoiser'') &
-\textbf{Not significant}~\cite{ref_alpha}: paired tests give
-$p\geq0.11$ for every encoder. \\
-SVD truncation significantly improves \emph{Acc@10} for $d{=}1024$
-retrieval-trained encoders &
-\textbf{True}~\cite{ref_alpha} (e5-large $+0.042$, $p<10^{-6}$); it
-significantly \emph{degrades} compact/paraphrase encoders. \\
-The denoiser generalises to real IR &
-\textbf{False}~\cite{ref_alpha}: SVD significantly \emph{reduces}
-nDCG@10 on BEIR SciFact/NFCorpus for every encoder. \\
-$\sigma_{rec}$ alone measures document privacy &
-\textbf{Not claimed}; Appendix~\ref{app:noise} shows that
-matched-distortion noise can preserve substantially more raw neighbour
-structure. \\
-End-to-end query latency $<1$~s at $10^6$ docs &
-\textbf{True}~\cite{ref_alpha}; recap Sec.~\ref{ssec:latency} (loopback PoC). \\
-The system is secure against an \emph{adaptive} inversion attacker &
-\textbf{Not claimed}; learned/universal adaptive decoders remain a
-required experiment (Sec.~\ref{sec:limits}). \\
-The system is secure against reference-corpus lookup &
-\textbf{False when the reference overlaps}; Section~\ref{ssec:reference-attack}
-shows exact paragraph recovery after alignment. \\
-The system is secure against unsupervised cross-space transfer attacks &
-\textbf{Not claimed}; these attacks remain outside the evaluated threat
-model. \\
-The rotation is a cryptographic guarantee &
-\textbf{Not claimed}; it is an empirical obfuscation layer only. \\
-Document privacy on the server is cryptographic &
-\textbf{Not claimed}; $E_{\mathrm{rot}}$ is plaintext on the server. \\
-No information leaks from the public PQ codes &
-\textbf{Not claimed}; the measured leakage is non-negligible. \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{table}[tbp]
-\centering
-\caption{\textsc{Shard} (the contribution) claims vs.\ evidence.}
-\label{tab:shard-claims}
-\footnotesize
-\begin{tabular}{@{}p{0.42\linewidth}p{0.52\linewidth}@{}}
-\toprule
-\textbf{Claim} & \textbf{Evidence / status} \\ \midrule
-Corrected full-dimensional scoring preserves raw ranking &
-\textbf{Supported algebraically and empirically}; Experiment~23 obtains an
-identical order in every sampled float64 check across ten BEIR/MIRACL cells.
-End-to-end quality still depends on shortlist recall
-(Section~\ref{ssec:shard-utility}). \\
-Half-PCA alone causes the formerly reported $2$--$8$ point loss &
-\textbf{False}; query centring caused part of it. Corrected truncation gaps
-range from approximately $0$ to $5.3$ nDCG points. \\
-Cell keys create a hard $d_{\mathrm{priv}}$ recovery threshold &
-\textbf{False}; minimum-norm OLS exceeds $0.9$ residual-gallery R@1 with
-about $32$--$36$ in-cell pairs while the full key remains underdetermined
-(Section~\ref{ssec:shard-align}). \\
-An unknown cell key suppresses off-the-shelf text reconstruction &
-\textbf{Supported only in the strengthened GTR case}; mean token-F1 falls
-from $.665$ to $.242$ without anchors, but the public prefix and eight-pair OLS
-restore substantial output. This is not a general inversion guarantee
-(Section~\ref{ssec:shard-text}). \\
-Increasing $C$ compartmentalises diffuse known pairs &
-\textbf{Supported in the measured setting}; the global OLS budget for
-R@1$\ge0.9$ shifts from $32$ to $8\,192$ over $C=1$ to $256$. The associated
-active-cell and packed-CKKS costs are measured separately; this is not a
-formal security threshold. \\
-The public prefix leaks less than the baseline's index &
-Section~\ref{ssec:shard-leak}; NN-overlap@10 $0.20$--$0.55$ vs.\ $0.76$. \\
-Micro-keys remove shared residual edges and are unlinkable &
-The first clause is supported; \textbf{unlinkability is false}. Norm-rank and
-the unchanged prefix link persistent rows almost perfectly even with
-insert/delete churn (Section~\ref{ssec:shard-micro}). \\
-The earlier Gaussian perturbation was a DP baseline &
-\textbf{False}; it lacked adjacency, clipping and accounting. Experiment~27
-replaces it with an analytically calibrated $(\varepsilon,\delta)$ Gaussian
-release under explicit replacement adjacency
-(Section~\ref{ssec:shard-vs-dp}). \\
-SHARD's in-process cryptographic path is measured &
-\textbf{Supported for the local measured path}; 315 real TenSEAL/SEAL runs
-cover encryption, serialization, ct--pt evaluation and decryption. Network
-RTT, concurrency and packed multi-score responses remain unmeasured
-(Section~\ref{ssec:shard-ckks}). \\
-\textsc{Shard} itself is differentially private &
-\textbf{False}; Experiment~27 is a separately evaluated Gaussian-release
-baseline. No $(\varepsilon,\delta)$ guarantee is claimed for SHARD. \\
-\textsc{Shard} hides the neighbour graph &
-\textbf{Not claimed}; same-cell similarities leak
-(Section~\ref{ssec:shard-leak}). \\
-\textsc{Shard} stops an overlapping reference lookup &
-\textbf{False}; the public prefix still de-anonymises
-(Section~\ref{ssec:shard-ref}). \\
-\textsc{Shard} is a cryptographic guarantee &
-\textbf{Not claimed}; it is a geometric compartmentalisation mechanism with
-explicit leakage. \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-% =====================================================================
-\section{Baseline Construction (the global-linear foil)}\label{sec:method}
-% =====================================================================
-
-This section describes the global-linear \emph{baseline} that
-\textsc{Shard} (Section~\ref{sec:shard}) replaces---SVD truncation, a single
-secret rotation, a public PQ index, and CKKS reranking. The construction is
-\emph{reproduced} from our prior global-linear work~\cite{ref_alpha} and condensed
-to the elements the \textsc{Shard} comparison needs; we claim no novelty for
-it here and refer the reader there for the full derivation. It is the foil
-against which the contribution is measured; \textsc{Shard} reuses its CKKS
-ct-pt machinery (Section~\ref{ssec:online}) but
-discards its single global geometry. The baseline is illustrated in
-Figure~\ref{fig:architecture}: an offline data-preparation phase
-(Section~\ref{ssec:offline}) and the online query protocol
-(Section~\ref{ssec:online}).
+The following remain outside the claim: compromise of the trusted client or
+secret keys; a malicious server that deviates from the protocol; side-channel
+security of the HE implementation; hiding candidate identities or access
+patterns; private training of PCA or cells; and a universal guarantee against
+every future decoder. The Gaussian experiment is a separately defined formal
+release baseline. It does not confer differential privacy on SHARD.
 
 \begin{figure}[tbp]
 \centering
 \begin{tikzpicture}[
-  font=\small,
-  box/.style={draw=black!55, rounded corners=2pt, align=center, font=\footnotesize,
-              minimum height=9mm, text width=22mm, fill=blue!5, inner sep=2pt},
-  >={Stealth[length=2mm]}, line width=0.5pt]
-  \node[box] (enc) {1.~Client\\encoder};
-  \node[box, right=6mm of enc] (tr) {2.~Secret transform\\$\mu, V_k, R$};
-  \node[box, right=6mm of tr] (pq) {3.~Local PQ\\shortlist};
-  \node[box, right=6mm of pq] (ck) {4.~CKKS encrypt\\rotated query};
-  \node[box, below=12mm of ck, fill=red!6] (srv) {5.~Server\\ct-pt rerank};
-  \node[box, left=6mm of srv] (dec) {6.~Decrypt\\scores};
-  \node[box, left=6mm of dec] (top) {7.~Top-$k$\\results};
-  \draw[->] (enc) -- (tr);
-  \draw[->] (tr) -- (pq);
-  \draw[->] (pq) -- (ck);
-  \draw[->] (ck) -- (srv);
-  \draw[->] (srv) -- (dec);
-  \draw[->] (dec) -- (top);
-  \node[font=\footnotesize\itshape, text=black!70, anchor=south west]
-    at ([yshift=5mm]enc.north west) {Offline: protected database $E_{\mathrm{rot}}$ + public PQ artifact};
-  \node[font=\footnotesize\itshape, text=black!70, anchor=north west]
-    at ([yshift=-5mm]top.south west) {Online: CKKS hides query values \& scores; access pattern stays visible};
+  node distance=8mm and 30mm,
+  box/.style={draw, rounded corners, align=left, inner sep=5pt,
+              text width=0.30\linewidth, font=\scriptsize},
+  note/.style={draw, rounded corners, align=left, inner sep=4pt,
+               text width=0.34\linewidth, font=\scriptsize},
+  exchange/.style={fill=white, inner sep=1.5pt, text width=27mm,
+                   align=center, font=\scriptsize},
+  flow/.style={-{Latex[length=2.2mm]}, thick}
+]
+\node[box] (client) {
+\textbf{Trusted data-owner client}\\
+Holds \(\mu,V,\{H_c\}\) and \(sk_{\mathrm{CKKS}}\)\\
+Routes with a local public-prefix index\\
+Encrypts \(H_c r_q\) per active cell};
+\node[box, right=of client] (server) {
+\textbf{Honest-but-curious server}\\
+Stores \(u_i,c(i),z_i=H_{c(i)}r_i\)\\
+Observes candidate IDs, active cells, counts, and access patterns\\
+Evaluates ciphertext--plaintext scores};
+\draw[flow] ([yshift=4mm]client.east) --
+node[exchange, above] {candidate IDs and encrypted residual queries}
+([yshift=4mm]server.west);
+\draw[flow] ([yshift=-4mm]server.west) --
+node[exchange, below] {encrypted scores}
+([yshift=-4mm]client.east);
+\node[note, below=of client] (proved) {
+\textbf{Proved}\\
+Cell-key cancellation and raw-rank-equivalent full scoring in exact
+plaintext arithmetic.};
+\node[note, below=of server] (leaks) {
+\textbf{Measured or exposed}\\
+Shortlist loss, partial alignment, semantic inference, prefix/norm/Gram
+linkage, CKKS approximation, and local execution cost.};
 \end{tikzpicture}
-\caption{Online query flow of the global-linear \emph{baseline}.
-Steps 1--7 realise the two-stage protocol: client transformation
-$T(\cdot)$ and local PQ filtering produce a short-list of
-$K_{\mathrm{cands}}$ candidate IDs; step~4 encrypts the rotated query
-under CKKS; step~5
-runs ct-pt reranking on the server; steps~6--7 decrypt the scores and
-sort. The secret keys ($\mu$, $V_k$, $R$, $sk_{\mathrm{CKKS}}$) and the
-rotated database $E_{\mathrm{rot}}$ are produced offline by the data
-owner (Section~\ref{ssec:offline}).}
-\label{fig:architecture}
+\caption{SHARD information flow and claim boundary. The routing prefix is
+public even when a client-held copy performs stage~1. The figure separates
+the exact scoring identity from properties that are only measured.}
+\label{fig:shard-overview}
 \end{figure}
 
-% ----------------------------------------------------------------
-\subsection{Offline phase}\label{ssec:offline}
-% ----------------------------------------------------------------
-
-\paragraph{Encoder and centring.} The data owner runs the encoder $E$ on a
-corpus $D = \{T_1, \dots, T_{N_{\mathrm{docs}}}\}$ to obtain
-$X \in \mathbb{R}^{N_{\mathrm{docs}} \times d}$ with $L_2$-normalised rows.
-The global centroid $\mu \in \mathbb{R}^d$ is computed and the corpus is
-centred: $X_{\mathrm{c}} = X - \mu$.
-
-\paragraph{SVD truncation.} A randomised SVD~\cite{ref_halko,ref_eckart}
-$X_{\mathrm{c}} \approx U_k \Sigma_k V_k^\top$ produces the orthonormal
-matrix $V_k \in \mathbb{R}^{d \times k}$ that spans the dominant
-$k$-dimensional subspace. We define the corpus-level relative
-reconstruction error
-\[
-\sigma_{rec}^{2}(E; V_k) =
-\frac{\|E - \pi_k(E)\|_F^2}{\|E\|_F^2} = 1 - \eta_k ,
-\]
-where $\eta_k$ is the fraction of squared Frobenius energy retained.
-Because $\sigma_{rec}$ \emph{decreases} as $k$ grows, the operating point
-$k = d/2$ is the \emph{largest} truncation dimension (rounded to $d/2$) at
-which the distortion floor $\sigma_{rec} \geq 0.10$ still holds uniformly
-across all five tested encoders (the binding cases are e5-large,
-$\sigma_{rec}=0.101$, and mpnet, $\sigma_{rec}=0.107$); larger $k$ would
-drop some encoders below the floor. Thus $k=d/2$ maximises retained
-utility subject to the distortion-proxy constraint. We caution that the
-threshold $0.10$ is an engineering proxy (Section~\ref{sec:lemma}), not a
-privacy guarantee, and is close to binding for two encoders.
-
-\paragraph{Secret rotation.} A Haar-uniform random orthogonal matrix
-$R \in O(k)$ is generated by QR-decomposing a Gaussian matrix and
-correcting the diagonal of $R$ to obtain a uniform distribution on the
-group. The protected document representation is
-\[
-v'_i \;=\; T(v_i) \;=\; R\, V_k^\top (v_i - \mu) \in \mathbb{R}^k .
-\]
-
-\paragraph{Public PQ artefact.} A faiss product-quantisation
-\texttt{IndexPQ} index~\cite{ref_pq} is trained
-\emph{in the rotated space} $E_{\mathrm{rot}}$ with $M = k/4$ subquantisers
-and $8$ bits per code. Both the codebook and the per-document codes are
-public; the client downloads them once at on-boarding. Training the PQ
-artefact in the rotated space removes one trivial cross-space pairing
-(an attacker cannot compose pairs
-$(\hat E_{\mathrm{proj}}, E_{\mathrm{rot}})$ from a non-rotated PQ index
-to estimate $R$). It does \emph{not}, however, make the PQ codes safe:
-the public codes are a lossy quantised image of $E_{\mathrm{rot}}$ and
-may themselves leak neighbourhood, cluster or topic structure. We treat
-the PQ artefact as part of the attack surface and quantify
-nearest-neighbour and reconstruction leakage in
-Section~\ref{ssec:alignment-pq}.
-
-\paragraph{Client-side state.} The client retains $\mu$, $V_k$, $R$ and
-the CKKS secret key $sk_{\mathrm{CKKS}}$. The server stores
-$E_{\mathrm{rot}} \in \mathbb{R}^{N_{\mathrm{docs}} \times k}$ in plaintext
-and the public PQ artefact.
-
-% ----------------------------------------------------------------
-\subsection{Online query protocol}\label{ssec:online}
-% ----------------------------------------------------------------
-
-The pipeline of Figure~\ref{fig:architecture} processes a query in stages, of
-which only the last leaves the client. The client encodes the query,
-$v_q = E(q_{\mathrm{text}}) \in \mathbb{R}^d$, and forms two projected
-coordinates: the centred router
-$\widetilde q=R V_k^\top(v_q-\mu)$ and the rank-correct scoring query
-$q_{\mathrm{score}}=R V_k^\top v_q$. Using the public PQ artefact and
-$\widetilde q$ it runs an asymmetric PQ-distance search locally and
-keeps the top-$K_{\mathrm{cands}}$ candidate IDs $I_{\mathrm{cand}}$---a
-short-list small enough ($K_{\mathrm{cands}} = 40$ in our experiments) that the
-CKKS reranking still fits the latency budget. It encrypts the scoring query,
-$\mathrm{ct}_q = \mathrm{Enc}_{pk}(q_{\mathrm{score}})$, and sends it on; for each
-$j \in I_{\mathrm{cand}}$ the server computes
-$\mathrm{ct}_{\mathrm{score}}^{(j)} = \mathrm{ct}_q \odot v'_j$ in ct-pt mode,
-a ciphertext that encodes
-\[
-\langle q_{\mathrm{score}},v'_j\rangle
-=v_q^\top V_kV_k^\top(v_j-\mu),
-\]
-the projected raw score up to a document-independent query offset. The client finally decrypts those scores,
-$s_j = \mathrm{Dec}_{sk}(\mathrm{ct}_{\mathrm{score}}^{(j)})$, sorts them, and
-returns the top-$K$ documents---so the server reranks without ever seeing a
-plaintext query value or score.
-
-\paragraph{Why ct-pt is sufficient.} In step~5 the server multiplies a
-ciphertext by a plaintext vector. Unlike ciphertext-ciphertext
-multiplication, this operation produces a ciphertext that stays in the
-two-component form, no relinearisation is required, and the modulus chain
-is consumed by exactly one rescale. The sum of slots into a single
-scalar $\langle q_{\mathrm{score}}, v'_j \rangle$ requires $\log_2 k$ rotations using
-Galois keys, but no further multiplications. The result is a sub-second
-latency at $N_{\mathrm{docs}} = 10^6$.
-
-\paragraph{Choice of $K_{\mathrm{cands}}$.} Since each of the
-$K_{\mathrm{cands}}$ candidates is processed by one ct-pt operation, the
-server-side latency grows linearly in $K_{\mathrm{cands}}$. Conversely, a
-small $K_{\mathrm{cands}}$ trades against PQ-recall: the relevant
-document must be in the short-list for the CKKS reranker to score it.
-We pick $K_{\mathrm{cands}}$ as the smallest value for which
-PQ-recall@$K_{\mathrm{cands}}$ matches the SVD-projected exact baseline
-within the 5-seed CI; in our integral experiment this is
-$K_{\mathrm{cands}} = 40$, but the parameter is a deployment knob and
-should be retuned for new encoders or larger corpora.
-
-% ----------------------------------------------------------------
-\subsection{Cryptographic reproducibility}\label{ssec:crypto-detail}
-% ----------------------------------------------------------------
-
-For the auto-selected configuration
-($N_{\mathrm{poly}} = 8192$, coefficient-modulus chain $[60,40,60]$ bits,
-$\log_2 Q = 160$, scale $\Delta = 2^{40}$, TenSEAL/Microsoft SEAL
-backend)---selected by the reproducible offline grid search of~\cite{ref_alpha}
-($\approx 1.7\times$ faster than the TenSEAL stock $[60,40,40,60]$ chain at equal
-security), reused here unchanged---we report the parameters needed to reproduce the cryptographic
-budget rather than only the latency:
-
-A single scoring query $q_{\mathrm{score}} \in \mathbb{R}^{k}$ packs into one ciphertext over
-$k \leq N_{\mathrm{poly}}/2 = 4096$ slots, and since the integral encoders have
-$k \in \{192,384,512\}$ one ciphertext per query suffices, with no
-cross-ciphertext aggregation. Each candidate score then costs a single ct-pt
-multiply, one rescale (one level consumed), and a slot-sum realised as
-$\lceil \log_2 k \rceil$ ciphertext rotations under Galois keys ($8$--$9$
-rotations for the tested $k$)---never a relinearisation or a
-ciphertext-ciphertext multiply. The $[60,40,60]$ chain leaves exactly one
-multiplicative level beyond the input, and after the lone rescale the
-remaining $60$-bit modulus holds the additive noise far below the
-$\Delta = 2^{40}$ scale, so decrypted scores track the plaintext inner product
-to a relative error under $10^{-3}$ (Pearson $>0.9999$ against exact,
-Section~\ref{ssec:integral}). The objects stay small: a fresh ciphertext is
-$\approx 0.21$~MB, the Galois-key set for the power-of-two rotations is
-$\approx 6$--$8$~MB, the relinearisation key is \emph{not} generated at all
-(ct-pt only), and the public key is $\approx 0.4$~MB, so per query the client
-uploads one ciphertext ($\approx 0.21$~MB) and downloads the
-$K_{\mathrm{cands}}$ score ciphertexts ($\approx 40 \times 0.21 \approx 8.4$~MB
-before base64; measured on-wire JSON+base64 sizes are in
-Section~\ref{ssec:latency}). On security we assert no generic ``standard''
-label, reporting instead $\log_2 Q = 160 < 218$ for $N_{\mathrm{poly}}=8192$,
-within the conservative ternary-secret \texttt{tc128} bound of the
-HomomorphicEncryption.org tables \cite{ref_he_std} and cross-checked against
-the lattice-estimator methodology of Albrecht et al.\
-\cite{ref_lwe_estimator}; the standard documents are guidelines, so we name the
-concrete estimator and table used so the claim can be re-derived.
-
-% =====================================================================
-\section{A Projection Bound for the Distortion Proxy}\label{sec:lemma}
-% =====================================================================
-
-This short section concerns the \emph{baseline} only (the bound is
-reproduced from~\cite{ref_alpha}): it states the one elementary fact behind
-its $\sigma_{rec}$ distortion proxy, and why that proxy is not a privacy
-metric---motivating \textsc{Shard}'s move to an
-attack-aware design that does not rely on $\sigma_{rec}$ at all. Let
-$\mathbf{x} \in \mathbb{R}^d$ denote a centred embedding,
-$V_k \in \mathbb{R}^{d \times k}$ the orthonormal matrix from the SVD
-truncation, and $\pi_k(\mathbf{x}) = V_k V_k^\top \mathbf{x}$ the
-orthogonal projection onto $\mathrm{span}(V_k)$. We use a \emph{per-vector}
-relative reconstruction error here,
-$\sigma_{rec}(\mathbf{x}; V_k) =
-\| \mathbf{x} - \pi_k(\mathbf{x}) \|_2 / \|\mathbf{x}\|_2$,
-distinguished from the corpus-level Frobenius quantity
-$\sigma_{rec}(E;V_k)$ of Section~\ref{ssec:offline} (the operating-point
-threshold $0.10$ is applied to the corpus-level aggregate); write
-$\mathbf{x}_\perp = \mathbf{x} - \pi_k(\mathbf{x})$.
-
-\begin{proposition}\label{lemma:proj-l2}
-Let $f : \mathbb{R}^d \to \mathbb{R}^d$ be any decoder whose image is
-constrained by $f(\mathbf{y}) \in \mathrm{span}(V_k)$ for every
-$\mathbf{y} \in \mathbb{R}^d$. Then for every
-$\mathbf{x} \in \mathbb{R}^d$
-\[
-\| \mathbf{x} - f(\pi_k(\mathbf{x})) \|_2^{2}
-\;\geq\; \| \mathbf{x}_\perp \|_2^{2},
-\]
-with equality at $f(\mathbf{y}) = \mathbf{y}$. In relative form,
-$\| \mathbf{x} - f(\pi_k(\mathbf{x})) \|_2 / \|\mathbf{x}\|_2
-\geq \sigma_{rec}(\mathbf{x}; V_k)$.
-\end{proposition}
-
-\begin{proof}
-Decompose $\mathbf{x} = \pi_k(\mathbf{x}) + \mathbf{x}_\perp$ with
-$\pi_k(\mathbf{x}) \in \mathrm{span}(V_k)$ and
-$\mathbf{x}_\perp \in \mathrm{span}(V_k)^\perp$. By the image
-restriction $f(\pi_k(\mathbf{x})) \in \mathrm{span}(V_k)$, hence
-$\mathbf{x} - f(\pi_k(\mathbf{x})) =
-\bigl( \pi_k(\mathbf{x}) - f(\pi_k(\mathbf{x})) \bigr) + \mathbf{x}_\perp$
-is the sum of two orthogonal vectors. Pythagoras gives
-$\| \mathbf{x} - f(\pi_k(\mathbf{x})) \|_2^{2}
-= \| \pi_k(\mathbf{x}) - f(\pi_k(\mathbf{x})) \|_2^{2}
-+ \| \mathbf{x}_\perp \|_2^{2}
-\geq \| \mathbf{x}_\perp \|_2^{2}$.
-\end{proof}
-
-\paragraph{Scope: a projection bound, not an inversion-security
-theorem.} Proposition~\ref{lemma:proj-l2} bounds the $L_2$ error of
-decoders \emph{whose image is contained in} $\mathrm{span}(V_k)$. It is a
-statement about information lost to the projection, not about the
-security of text inversion. A realistic attacker is not so constrained:
-it may output arbitrary text, whose re-embedding generally has a
-non-zero $\mathbf{x}_\perp$ component, and it may exploit corpus priors
-or memorisation to partially recover the discarded component. The
-proposition therefore does \emph{not} lower-bound the achievable inversion BLEU,
-token overlap or PII recovery. We use it only to make the
-\emph{proxy} criterion $\sigma_{rec} \geq 0.10$ precise within the
-projection-restricted class, and we stress that the threshold $0.10$ is
-an \emph{engineering proxy}, calibrated on one encoder (GTR-base) against
-one off-the-shelf attacker, \emph{not} a security threshold. A
-per-encoder ablation of $\sigma_{rec}$ against BLEU, token overlap and
-typed-PII recovery (names, addresses, e-mail, phone, medical terms) is
-listed as a required pre-submission experiment
-(Section~\ref{sec:limits}).
-
-\begin{hypothesis}\label{hyp:bleu}
-For an off-the-shelf inversion attack \textsc{Vec2Text}~\cite{ref_vec2text},
-the expected BLEU of recovering the original text from
-$\pi_k(\mathbf{x})$ is monotone in
-$\eta_k = 1 - \sigma_{rec}^{2}(E; V_k)$:
-\[
-\mathbb{E}\bigl[ \mathrm{BLEU}(f(\pi_k(\mathbf{x})), T(\mathbf{x})) \bigr]
-\;\approx\; \mathrm{BLEU}_0 + \gamma_f \, \eta_k,
-\]
-where $\mathrm{BLEU}_0$ is the BLEU of a ``random semantically close''
-text and $\gamma_f$ is a decoder-specific constant.
-\end{hypothesis}
-
-Hypothesis~\ref{hyp:bleu} is examined numerically in
-Appendix~\ref{ssec:vec2text}; we deliberately separate the formal
-statement from the empirical observation.
+\begin{table}[tbp]
+\centering
+\caption{Threat coverage and claim status for SHARD.}
+\label{tab:threat}\label{tab:claims}\label{tab:shard-claims}
+\small
+\begin{tabular}{@{}p{0.31\linewidth}p{0.20\linewidth}p{0.41\linewidth}@{}}
+\toprule
+Channel or attacker & Status & Interpretation \\ \midrule
+Full-dimensional scoring & Proved in plaintext algebra
+& Cell keys do not change the exact full score; shortlist and CKKS effects
+are evaluated separately. \\
+Diffuse known pairs & Measured
+& Cells divide the global evidence stream, but partial-span recovery begins
+below complete key rank. \\
+Targeted in-cell pairs & Exposed
+& Increasing the global cell count is not a barrier to an observer that can
+place anchors in one cell. \\
+Public prefix, norm, and same-cell Gram geometry & Exposed
+& These channels support semantic inference and cross-release linkage. \\
+Encrypted query values and returned scores & CKKS-protected
+& Claim applies to the measured honest-but-curious value path, not candidate
+IDs, counts, timing, or access patterns. \\
+Adaptive residual recovery and disjoint semantic lookup & Measured,
+conditional
+& A hash-disjoint auxiliary-split prior and cell-adaptive attack recover residual geometry;
+automatic semantic endpoints are prefix-dominated. This is not an
+end-to-end inversion or universal-resistance result. \\
+DP, unlinkability, cancellability, cryptographic document storage & Not
+provided & Negative experiments and construction invariants rule out these
+interpretations. \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 % =====================================================================
 \section{SHARD: Cell-Keyed Residual Splitting}\label{sec:shard}
 % =====================================================================
 
-The baseline of Section~\ref{sec:method} protects the collection with a
-single global geometry $E_{\mathrm{rot}} = R\,V_k^\top(x-\mu)$. Its
-weakness is structural: one global map is recoverable by one alignment
-(Section~\ref{ssec:alignment-pq}), and the public index sits on the full
-protected space. \textsc{Shard} keeps the same CKKS ct-pt reranking but
-removes the single global axis. It is a \emph{family} of transforms
-parametrised by a cell count $C$.
-
-\paragraph{Offline construction.} Let $\mu$ be the corpus centroid and
-$V\in O(d)$ the PCA basis fitted to centred document embeddings (eigenvectors
-of the covariance, sorted by variance). For a document $x_i$ write
+Let \(x_i,q\in\mathbb{R}^{d}\) be document and query embeddings and let
+\(\mu\) be the document centroid. An orthogonal PCA basis
+\(V=[V_{\mathrm{pub}}\;V_{\mathrm{res}}]\in O(d)\), fitted on centred
+documents, divides the document coordinate into
 \[
-V^\top(x_i-\mu)=[\,u_i\,\|\,r_i\,],
+u_i=V_{\mathrm{pub}}^\top(x_i-\mu),\qquad
+r_i=V_{\mathrm{res}}^\top(x_i-\mu).
 \]
-splitting its centred PCA coordinate into a
-\emph{public prefix} $u\in\mathbb{R}^{d_{\mathrm{pub}}}$ (the top variance
-directions) and a \emph{private residual} $r\in\mathbb{R}^{d_{\mathrm{priv}}}$,
-$d_{\mathrm{priv}}=d-d_{\mathrm{pub}}$. A coarse partition into $C$
-\emph{cells} is defined by $k$-means on $u$. The data owner assigns one
-orthogonal key $H_c\in O(d_{\mathrm{priv}})$ per cell. The experiments sample
-dense Haar-like matrices by Gaussian QR under deterministic research seeds;
-a deployment would need a CSPRNG-derived key schedule and should benchmark a
-structured fast-orthogonal representation. The stored
-representation of document $i$ in cell $c(i)$ is the pair
-\[
-\big(\, u_i,\ \ z_i = H_{c(i)}\, r_i \,\big),
-\]
-the prefix $u_i$ for the stage-1 index and the keyed residual shard $z_i$
-for reranking. The keys $\{H_c\}$, $V$ and $\mu$ are client secrets.
+We call \(u_i\) the \emph{public routing prefix} and \(r_i\) the
+\emph{residual}. The term \emph{keyed residual} below refers to the released
+coordinate, not to a cryptographically private template.
 
-\paragraph{Online two-stage query.} Routing and final scoring use two related
-query coordinates. The centred prefix
-$\widetilde u_q=V_{\mathrm{pub}}^\top(q-\mu)$ drives stage-1 ANN, while final
-scoring uses
+A partition rule fitted on the public prefix assigns document \(i\) to
+\(c(i)\in\{1,\ldots,C\}\). In the primary construction this rule is k-means;
+the design-ablation experiment treats the partition as a variable rather than
+as part of the security definition. The client samples an orthogonal
+\(H_c\in O(d_{\mathrm{res}})\) for each cell and releases
+\[
+\bigl(u_i,c(i),z_i\bigr),\qquad z_i=H_{c(i)}r_i.
+\]
+The experiments use dense Gaussian-QR matrices under recorded research seeds.
+They establish no pseudorandomness claim for this representation; a deployment
+would require a CSPRNG-derived key schedule and a separate audit of any
+structured fast transform.
+
+Routing and scoring use different query coordinates. The centred prefix
+\[
+\widetilde u_q=V_{\mathrm{pub}}^\top(q-\mu)
+\]
+drives stage-1 retrieval. Final scoring uses the uncentred coordinates
 \[
 u_q=V_{\mathrm{pub}}^\top q,\qquad
-r_q=V_{\mathrm{priv}}^\top q.
+r_q=V_{\mathrm{res}}^\top q.
 \]
-The two prefix vectors differ only by the fixed offset
-$V_{\mathrm{pub}}^\top\mu$. The client (i)~runs stage-1 ANN locally with
-$\widetilde u_q$ to obtain $K_{\mathrm{cands}}$ candidates; then (ii)~for
-every active cell $c$ forms $H_c r_q$. In the width-1 layout it sends one
-$\mathrm{Enc}(H_c r_q)$ per cell; block-SIMD optionally concatenates $B$
-cell vectors in one ciphertext, with zero-masked plaintext operands selecting
-the candidate's block. The server returns ct--pt inner products against the
-stored shards $z_i$. Because $H_c$
-is orthogonal,
+For every active cell, the client forms \(H_c r_q\), encrypts it for the CKKS
+path, and requests residual scores for candidates assigned to that cell. The
+public-prefix score can be combined with the returned residual score either
+before or after decryption.
+
+\begin{proposition}[Rank-preserving cell-keyed reranking]\label{prop:exact}
+For a document \(i\) in cell \(c(i)\),
 \[
-\langle H_c r_q,\ z_i\rangle=\langle H_c r_q,\ H_c r_i\rangle=\langle r_q, r_i\rangle ,
+\langle H_{c(i)}r_q,z_i\rangle=\langle r_q,r_i\rangle.
 \]
-in exact plaintext arithmetic. CKKS adds its usual numerical approximation.
-The scoring-prefix term can be added as plaintext to the encrypted response
-before decryption, as in Experiment~26, or combined by the client afterwards:
+Consequently, the full plaintext score is
 \[
 S(q,i)=\langle u_q,u_i\rangle+\langle r_q,r_i\rangle
 =q^\top(x_i-\mu)=q^\top x_i-q^\top\mu .
 \]
-The last term is document-independent, so the exact-arithmetic ordering is the
-raw dot-product ordering. In the plaintext evaluation, the remaining measured
-retrieval loss is whether stage~1 places a relevant document in the short-list;
-Experiment~26 performs the complementary check with actual CKKS: across 315
-trials it finds no top-1 flips, unit top-10 overlap and maximum absolute score
-error $2.29\times10^{-6}$.
-
-\begin{proposition}[Rank-preserving cell-keyed reranking]\label{prop:exact}
-Let $H_c\in O(d_{\mathrm{priv}})$ be the orthogonal key of cell $c$ and
-$z_i=H_{c(i)}r_i$ the stored shard of document $i$ in cell $c(i)$. For any
-query residual $r_q$ and any document $i$,
-\[
-\big\langle H_{c(i)}\,r_q,\ z_i\big\rangle=\langle r_q,r_i\rangle ,
-\]
-so $S(q,i)=q^\top x_i-q^\top\mu$ is reconstructed with no truncation in
-exact arithmetic. Consequently,
-$S(q,i)-S(q,j)=q^\top x_i-q^\top x_j$, and the raw document ranking is
-preserved. CKKS evaluation is approximate, not algebraically exact.
-Consequently, for documents $i,j$ in the \emph{same} cell,
-$\langle z_i,z_j\rangle=\langle r_i,r_j\rangle$.
+Thus \(S(q,i)-S(q,j)=q^\top x_i-q^\top x_j\), and the raw document order is
+preserved when the full candidate set is scored in exact arithmetic. CKKS
+evaluation and stage-1 shortlisting are separate approximate operations.
 \end{proposition}
+
 \begin{proof}
-$H_c$ is orthogonal, hence $H_c^\top H_c=I$ and
-$\langle H_c r_q,H_c r_i\rangle=r_q^\top H_c^\top H_c\,r_i=\langle r_q,r_i\rangle$;
-the prefix and residual terms together give $q^\top(x_i-\mu)$. Its offset
-from $q^\top x_i$ is constant across documents. The same-cell identity
-applies the same equality to the shared key $H_c$ of two stored residuals.
+Orthogonality gives \(H_c^\top H_c=I\), hence
+\(\langle H_c r_q,H_c r_i\rangle=\langle r_q,r_i\rangle\).
+The prefix and residual terms reconstruct
+\(q^\top V V^\top(x_i-\mu)=q^\top(x_i-\mu)\). The remaining offset
+\(-q^\top\mu\) is independent of the document.
 \end{proof}
 
-\paragraph{Cross-release invariants and a non-claim.} Orthogonal keying is
-invertible for a party that holds the key; without the key it is an
-unidentified orientation, not a non-invertible template. Fresh orientations
-also do not make two snapshots unlinkable. For two releases $a,b$ of the same
-residual under independent orthogonal keys,
+The same algebra exposes two important limitations. First, for documents
+\(i,j\) in one cell,
 \[
-\|z_i^{(a)}\|_2=\|r_i\|_2=\|z_i^{(b)}\|_2,
-\qquad
-\langle z_i^{(a)},z_j^{(a)}\rangle
-=\langle r_i,r_j\rangle
-=\langle z_i^{(b)},z_j^{(b)}\rangle
+\langle z_i,z_j\rangle=\langle r_i,r_j\rangle,\qquad
+\|z_i\|_2=\|r_i\|_2 .
 \]
-whenever $i$ and $j$ share a cell. The prefix $u_i$ is unchanged as well.
-Norms, within-cell Gram signatures and the prefix are therefore stable
-cross-release identifiers. Re-keying changes coordinates and preserves
-plaintext retrieval, but \textsc{Shard} does not claim unlinkability,
-irreversibility or a cancellable-template guarantee. We measure these
-channels explicitly in Section~\ref{ssec:shard-micro}.
+The server therefore retains exact residual Gram geometry within a cell and a
+stable residual norm. Second, independent re-keying changes coordinates but
+does not change these invariants or the public prefix. Orthogonal cell keys
+are consequently neither an unlinkability mechanism nor cancellable
+templates.
 
-\paragraph{Proved vs.\ measured, and what \textsc{Shard} does not promise.}
-What \textsc{Shard} \emph{proves} is precisely Proposition~\ref{prop:exact}:
-raw-rank-equivalent full-dimensional reranking in plaintext algebra, and the same-cell cancellation
-$\langle z_i,z_j\rangle=\langle r_i,r_j\rangle$. Everything else below is
-\emph{measured}, not guaranteed: partial known-pair alignment
-(\S\ref{ssec:shard-align}), learned and unsupervised attackers
-(\S\ref{ssec:shard-learned}), public-prefix leakage
-(\S\ref{ssec:shard-leak}), micro-key and cross-release behaviour
-(\S\ref{ssec:shard-micro}), and online cost
-(\S\ref{ssec:shard-cost}). Three non-promises follow directly from the
-proposition and the construction: \textsc{Shard} is \emph{not} a cryptographic
-guarantee on the store; it does \emph{not} hide the coarse neighbour graph
-(same-cell similarities are computable by the server unless $C{=}N$); and an
-\emph{overlapping plaintext reference corpus} still de-anonymises through the
-public prefix (\S\ref{ssec:shard-ref}). The effect \textsc{Shard} measures is
-compartmentalisation of a \emph{diffuse} alignment stream, not a hard privacy
-barrier or protection of the coarse graph.
+Known pairs also have a continuous effect rather than a full-rank threshold.
+Suppose an observer knows \((r_j,z_j)\) pairs in one cell and their native
+residuals span \(\mathcal S\). The observations identify the action of
+\(H_c\) on \(\mathcal S\), while its extension on
+\(\mathcal S^\perp\) remains undetermined. A minimum-norm reverse map can
+nevertheless recover the projection of a new residual onto
+\(\mathcal S\). This motivates the partial-alignment experiments: complete
+key identification is not the operational success criterion.
 
-\paragraph{The $C$ family and micro-keys.} The cell count interpolates
-between two regimes. At $C{=}1$ the residual carries a single global key;
-this is a full-dimensional SHARD control, not the earlier truncated baseline.
-At the other extreme, a \emph{micro-key} variant assigns one key per
-document ($C{=}N$). No two residuals then share a key, so the directly
-comparable within-release residual graph vanishes, at the cost of one
-transformed query per candidate. This does not remove the stable prefix or
-residual norm and therefore does not imply cross-release unlinkability.
+The cell count \(C\) is therefore a cost--compartmentalisation knob, not a
+security parameter. At \(C=1\), one residual key recreates a globally shared
+residual geometry. At the micro-key extreme, each document has a separate
+key, removing shared residual edges but multiplying query transforms and
+leaving the public prefix and norm untouched. Intermediate cells trade the
+rate at which diffuse evidence accumulates against active-cell and encrypted
+query cost.
 
-\paragraph{What the server sees, and what it protects.} The honest-but-curious
-server holds the coarse prefix $u$, cell labels and the cell-keyed shards $z$;
-it also observes candidate identifiers, ciphertext counts and the query access
-pattern. Three facts
-frame every experiment below. (1)~\emph{Within a cell the keys cancel}:
-$\langle z_i,z_j\rangle=\langle r_i,r_j\rangle$ for $i,j$ in the same cell,
-so same-cell similarities are computable by the server; \textsc{Shard}
-localises but does not eliminate neighbour-graph leakage. (2)~\emph{Partial
-mapping precedes exact key recovery}: known pairs identify the key action on
-their span even while the complete $H_c$ remains underdetermined. Exact key
-identification generically needs full in-cell rank, but retrieval and record
-matching may succeed much earlier. (3)~The stable prefix, residual norms and
-within-cell Gram signatures provide direct cross-release linkage channels.
-Cell sharding reduces the rate at which a diffuse anchor stream fills any one
-cell; it does not create a hard privacy threshold.
+% =====================================================================
+\section{The Global-Linear Foil}\label{sec:method}
+% =====================================================================
+
+The comparison system is the previously published hybrid
+\cite{ref_vkit,ref_alpha}. It is included only to define the global geometry
+that SHARD replaces.
+
+\subsection{Offline state}\label{ssec:offline}
+
+The earlier system fitted a rank-\(k\) basis \(V_k\) on centred documents,
+applied one global orthogonal rotation \(R\), and stored
+\[
+y_i=R\,V_k^\top(x_i-\mu).
+\]
+A public PQ/ANN artefact~\cite{ref_pq} over \(y_i\) produced a candidate set. The client
+retained \(\mu,V_k,R\), and the CKKS secret key. Because all documents share
+one orientation, one sufficiently informative alignment transfers globally;
+because the PQ artefact is public, it is treated as a disclosed lossy view
+rather than harmless metadata.
+
+\subsection{Online reranking and cryptographic reuse}
+\label{ssec:online}\label{ssec:crypto-detail}
+
+The client transforms and encrypts the scoring query, and the server evaluates
+one ciphertext--plaintext inner product per candidate. This ct--pt structure,
+its parameter search, and its prior latency results belong to the earlier
+system \cite{ref_vkit,ref_alpha}. The compact configuration used by the
+shared prototype has \(N_{\mathrm{poly}}=8192\), coefficient-modulus bits
+\([60,40,60]\), and scale \(2^{40}\), within the cited tc128 parameter-table
+bound \cite{ref_he_std,ref_lwe_estimator}. SHARD reuses the arithmetic pattern
+but sends a residual query per active cell and is measured separately in
+Section~\ref{ssec:shard-ckks}. No prior baseline latency is transferred to
+that path.
+
+Appendix~\ref{app:baseline} summarises the previously reported projection,
+rotation, PQ, and inversion observations on which the foil relies. The main
+experiments retain only controls needed to show why one global orientation is
+an inadequate document-side interpretation.
+
+% =====================================================================
+\section{An Auxiliary Projection Bound}\label{sec:lemma}
+% =====================================================================
+
+For completeness, we retain one elementary fact used to interpret the
+truncated foil. Let \(V_k\) have orthonormal columns,
+\(\pi_k(x)=V_kV_k^\top x\), and
+\(x_\perp=x-\pi_k(x)\).
+
+\begin{proposition}\label{lemma:proj-l2}
+If a decoder \(f\) is constrained to return a vector in
+\(\operatorname{span}(V_k)\), then
+\[
+\|x-f(\pi_k(x))\|_2^2\geq\|x_\perp\|_2^2 .
+\]
+\end{proposition}
+
+\begin{proof}
+The difference
+\(\pi_k(x)-f(\pi_k(x))\) lies in \(\operatorname{span}(V_k)\), whereas
+\(x_\perp\) lies in its orthogonal complement. Pythagoras gives
+\[
+\|x-f(\pi_k(x))\|_2^2
+=\|\pi_k(x)-f(\pi_k(x))\|_2^2+\|x_\perp\|_2^2 .
+\]
+\end{proof}
+
+This is a projection bound, not an inversion-security theorem. A text
+decoder can use corpus priors, memorisation, or an auxiliary model and is not
+constrained to return the projected embedding. We therefore use discarded
+energy only as a distortion diagnostic for the old foil, never as a privacy
+threshold or as evidence that SHARD resists text reconstruction.
 
 % =====================================================================
 \section{Experiments}\label{sec:experiments}
 % =====================================================================
 
-The experiments come in two groups. Sections~\ref{ssec:alignment-pq}--\ref{ssec:latency} characterise the
-global-linear baseline, opening with the failure modes that motivate
-\textsc{Shard}: known-plaintext Procrustes alignment recovers the rotation
-from $\approx k$ pairs, the public PQ codes leak neighbour structure, and an
-overlapping reference corpus turns alignment into exact lookup
-(Section~\ref{ssec:alignment-pq}); the baseline's utility and latency are
-then recapped from~\cite{ref_alpha}. The
-inversion-versus-rotation analyses reproduced from the global-linear
-paper~\cite{ref_alpha}---off-the-shelf and aligned Vec2Text, the
-lightweight projection baselines, and the calibrated-noise diagnostic
-that $\sigma_{rec}$ is not a privacy metric---are condensed in
-Appendix~\ref{app:baseline}. Sections~\ref{ssec:shard-utility}--\ref{ssec:shard-ref}
-then \emph{evaluate \textsc{Shard}}: utility, the online cost, alignment
-under rank-deficient and minimum-norm estimators, public-index leakage,
-cross-release linkage for cell and micro-keys, and the overlap-reference
-limitation. The maximal audit then adds a real CKKS/block-SIMD execution,
-insert/delete churn, a formally calibrated Gaussian release, and a learned
-text-inversion outcome. The former uncalibrated ``DP-noise'' comparison is
-retained only as an artifact-side distortion diagnostic.
-Readers interested only in the contribution can skip to
-Section~\ref{ssec:shard-utility}; the baseline group is the foil.
+The evaluation follows the argument of the paper rather than the chronology
+of the artifact. We first check the scoring identity and the utility of the
+two-stage pipeline, then measure its cryptographic cost, alignment exposure,
+text-level outcomes, public-channel leakage and cross-release linkage. The
+global-linear predecessor is retained only as a foil: its known-plaintext,
+PQ and overlapping-reference failures, together with its utility and latency
+recaps, are reported in Appendix~\ref{app:baseline}. This keeps the main
+account focused on the cell-keyed construction while preserving the evidence
+needed to understand why a single global orientation is insufficient.
 
-\paragraph{Hardware and software.} All local experiments run on a single
-workstation: Intel Core i5-14400F, 32~GB DDR5-4800, NVIDIA RTX~5060
-(8~GB VRAM), Windows 11. The baseline artifact retains its original pinned
-environment and CKKS build information. The corrective Experiments~23--25
-reported here ran under Python~3.12.3, NumPy~2.4.6, SciPy~1.17.1,
-scikit-learn~1.8.0 and Matplotlib~3.10.9; each output directory records the
-command, seeds, configuration and Git revision. Experiments~26--28 use the
-same workstation. Experiment~26 adds TenSEAL~0.3.16 and psutil~7.2.2, pins one
-logical thread per P-core, and executes SEAL CKKS on the CPU; Experiments~27
-and~28 use the recorded NumPy/SciPy stack. The local learned-inversion run
-uses the RTX~5060 and its own frozen package report. The earlier aligned
-Vec2Text stress test retained in Appendix~\ref{ssec:adaptive-inversion} used
-a separate memory-capped RTX~4090 profile with roughly 11~GiB free VRAM,
-Python~3.12 and PyTorch~2.6.0+cu124. We keep these environments distinct
-rather than treating latency across machines as comparable.
+\paragraph{Experimental environment.} Unless a table states otherwise, the
+new experiments ran on one workstation with an Intel Core i5-14400F,
+32~GB DDR5-4800, Windows~11 and an NVIDIA RTX~5060 (8~GB). CKKS evaluation
+uses TenSEAL~0.3.16/SEAL on the CPU; the GPU is used only by the learned
+inversion experiment. Each result directory records the command, seeds,
+configuration, package versions and Git revision. The inherited baseline
+measurements and the earlier aligned-Vec2Text diagnostic used their own
+frozen environments, documented in Appendix~\ref{app:baseline}, and are not
+compared as if they were timings from this workstation.
+The e5-small and e5-base labels denote the corresponding multilingual E5
+checkpoints~\cite{ref_e5}.
 
 % ----------------------------------------------------------------
-\subsection{Attacks on the baseline: alignment, PQ leakage, and inversion}\label{ssec:alignment-pq}
+\subsection{Retrieval fidelity, non-inferiority, and online cost}\label{ssec:shard-utility}
 % ----------------------------------------------------------------
 
-We now stress the global-linear baseline with four attacks that step outside
-the primary non-adaptive threat model: known-plaintext alignment of the
-secret rotation, leakage from the public PQ codes, a text-level
-reference-corpus lookup, and an aligned off-the-shelf inverter.
-
-\paragraph{Known-plaintext alignment.} We simulate an attacker who knows
-$m$ pairs $(E(x_i), E_{\mathrm{rot},i})$ and estimates the hidden
-orientation with the orthogonal Procrustes solution
-\cite{ref_schonemann}. The experiment uses e5-small projected to
-$k=192$, five rotation seeds, $400$ held-out probes and a
-$10\,000$-document gallery. The attack is evaluated in embedding space:
-after alignment, the probe should recover its own projected vector and
-retrieve the corresponding document from the gallery. This does not
-measure generated text quality, but it is the relevant precursor to a
-few-shot Vec2Text-style attack because it recovers the native projected
-space given to the inverter.
-
-\begin{table}[tbp]
-\centering
-\caption{Known-plaintext Procrustes attack. $m=-1$ is the known-$R$
-oracle; $m=0$ is no alignment. Values are means over five rotation
-seeds.}
-\label{tab:procrustes}
-\small
-\begin{tabular}{@{}rrrrr@{}}
-\toprule
-Known pairs $m$ & Mean cosine & Rel.\ $L_2$ error & Target R@1 & Target R@10 \\ \midrule
-$0$   & $-0.004$ & $1.417$ & $0.000$ & $0.001$ \\
-$10$  & $0.098$  & $1.343$ & $0.005$ & $0.039$ \\
-$50$  & $0.377$  & $1.116$ & $0.722$ & $0.925$ \\
-$100$ & $0.621$  & $0.870$ & $1.000$ & $1.000$ \\
-$192$ & $1.000$  & $1.8{\times}10^{-5}$ & $1.000$ & $1.000$ \\
-$500$ & $1.000$  & $4.9{\times}10^{-7}$ & $1.000$ & $1.000$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The conclusion is sharp: the rotation is useful only while aligned
-plaintext anchors are unavailable. With approximately $k$ known pairs,
-the orientation is numerically recovered. Even $50$ pairs do not recover
-the vector perfectly, but they are enough to retrieve the target in the
-top~10 for $92.5\%$ of probes in a $10\,000$-document gallery. This is a
-negative result for broad document-privacy claims and is therefore
-reflected in the threat table.
-
-\begin{figure}[tbp]
-\centering
-\includegraphics[width=0.58\linewidth]{fig_exp7_procrustes.png}
-\caption{Known-plaintext alignment quickly destroys the unknown-rotation
-assumption. The $x$ axis uses a symlog scale to include $m=0$.}
-\label{fig:procrustes}
-\end{figure}
-
-\paragraph{PQ-code leakage.} We also train public product-quantisation
-codebooks directly in the rotated space and reconstruct approximate
-vectors from codebook + per-document codes alone. On a $20\,000$-document
-sample, the canonical e5-small configuration ($M=48$, 8 bits) preserves
-a mean cosine of $0.953$ to $E_{\mathrm{rot}}$, $67.4\%$ of exact top-10
-neighbours, and $97.1\%$ of exact top-10 neighbours inside the approximate
-top-40 candidate set. Smaller artefacts leak less but remain
-non-negligible (Table~\ref{tab:pq-leakage}).
-
-\begin{table}[tbp]
-\centering
-\caption{Leakage from public PQ codes on a $20\,000$-document rotated
-e5-small sample. Neighbour overlap excludes the query document itself.}
-\label{tab:pq-leakage}
-\small
-\begin{tabular}{@{}rrrrr@{}}
-\toprule
-$M$ & Bits & Bytes/vector & Cosine to $E_{\mathrm{rot}}$ & NN overlap@10 \\ \midrule
-$24$ & $8$ & $24$ & $0.837$ & $0.384$ \\
-$48$ & $8$ & $48$ & $0.953$ & $0.674$ \\
-$48$ & $6$ & $36$ & $0.904$ & $0.529$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{figure}[tbp]
-\centering
-\includegraphics[width=0.58\linewidth]{fig_exp7_pq_leakage.png}
-\caption{Public PQ codes preserve both vector direction and substantial
-nearest-neighbour structure in the rotated space.}
-\label{fig:pq-leakage}
-\end{figure}
-
-These results do not invalidate the query-privacy contribution of CKKS,
-but they do narrow the document-privacy interpretation: public PQ
-artefacts and known plaintext anchors should be treated as exposed
-channels. A system requiring stronger document confidentiality needs a
-different static-side primitive or a composition that hides the PQ
-artefact itself.
-
-% ----------------------------------------------------------------
-\paragraph{Reference-corpus lookup after alignment.}\label{ssec:reference-attack}
-% ----------------------------------------------------------------
-
-The Procrustes experiment above is an embedding-space test. We next ask
-whether the same failure mode can become a text-level leakage channel
-without training a generative inverter. The attacker is given the
-protected target vectors, $m$ known plaintext/protected pairs for
-estimating the rotation, and a reference corpus of candidate paragraphs
-with native e5-small embeddings. This models a realistic overlap case:
-some private documents may also occur in a public or previously leaked
-corpus. We use $500$ target paragraphs, $100\,000$ reference decoys,
-five rotation seeds and the same $k=192$ SVD subspace. The overlapping
-reference corpus contains the targets plus the decoys; the disjoint
-reference corpus removes the targets and is used only as a lexical
-nearest-neighbour proxy.
-
-\begin{table}[tbp]
-\centering
-\caption{Reference-corpus lookup attack after known-plaintext alignment.
-The overlapping reference has $500$ targets plus $100\,000$ decoys.
-Jaccard is token-set overlap between the target paragraph and the top-1
-retrieved paragraph. Values are means over five rotation seeds.}
-\label{tab:reference-attack}
-\small
-\begin{tabular}{@{}rrrrr@{}}
-\toprule
-Known pairs $m$ & Exact R@1 & Exact R@10 & Jaccard overlap-ref & Jaccard disjoint-ref \\ \midrule
-$0$   & $0.000$ & $0.000$ & $0.006$ & $0.006$ \\
-$10$  & $0.000$ & $0.009$ & $0.009$ & $0.009$ \\
-$25$  & $0.044$ & $0.132$ & $0.055$ & $0.012$ \\
-$50$  & $0.535$ & $0.784$ & $0.543$ & $0.018$ \\
-$100$ & $0.998$ & $1.000$ & $0.999$ & $0.034$ \\
-$192$ & $1.000$ & $1.000$ & $1.000$ & $0.043$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{figure}[tbp]
-\centering
-\includegraphics[width=0.86\linewidth]{fig_exp9_reference_attack.png}
-\caption{Reference-corpus lookup after known-plaintext alignment. When the
-reference corpus overlaps the protected collection, alignment turns the
-protected vector into an exact paragraph lookup. With a disjoint reference
-corpus, this simple token-overlap proxy remains low; semantic leakage
-there requires a stronger judge or generative attack.}
-\label{fig:reference-attack}
-\end{figure}
-
-The overlap case is severe. With only $50$ known pairs, the attacker
-recovers the exact source paragraph at $53.5\%$ top-1 and $78.4\%$
-top-10 recall among $100\,500$ candidates; with $100$ known pairs,
-top-1 recall rises to $99.8\%$. This is the text-level analogue of the
-embedding-space Procrustes result and makes the static-side limitation
-concrete: if a public or leaked reference corpus overlaps the private
-collection, rotation secrecy is not enough. The disjoint-reference
-numbers are intentionally reported as a boundary condition: token
-Jaccard remains low ($0.034$ at $m=100$ and $0.043$ at $m=192$), so a
-non-overlapping reference corpus requires semantic similarity metrics,
-human judgement, or a generative inverter before one can claim text
-reconstruction.
-
-% ----------------------------------------------------------------
-\paragraph{Aligned Vec2Text inversion stress test.} As a portable
-generative-inversion control on the baseline, we also ran an aligned
-off-the-shelf \textsc{Vec2Text} corrector (GTR-base, $k=d/2$, up to
-$m=500$ Procrustes pairs) against the rotated store. No exact document or
-typed PII is recovered in any case, but the \emph{raw} row is also at the
-reconstruction floor, so this off-the-shelf corrector certifies nothing;
-the open risk is a learned, corpus-adapted decoder. The full setup and
-table are reproduced from~\cite{ref_alpha} in
-Appendix~\ref{ssec:adaptive-inversion}; the result does not contradict
-the exact-lookup failure mode of Section~\ref{ssec:reference-attack}.
-
-% ----------------------------------------------------------------
-\subsection{Baseline utility (recap)}\label{ssec:projection-baselines}\label{ssec:integral}\label{ssec:significance}\label{ssec:beir}
-
-The utility of the global-linear baseline is established in our prior
-work~\cite{ref_alpha} and is not reproduced here. In brief, at
-$k=d/2$ on the $10^6$-document corpus the PQ$+$CKKS wrapper is
-metric-preserving in $\mathrm{span}(V_k)$ (CKKS-decrypted versus exact
-scores correlate at Pearson $>0.9999$); the SVD step is a mild,
-encoder-dependent denoiser whose apparent Acc@1 gains are \emph{not}
-statistically significant and which \emph{significantly reduces} nDCG@10 on
-graded-relevance BEIR, so $k$ is a tunable accuracy cost rather than a free
-denoiser, met within the end-to-end accuracy budget only for
-retrieval-trained $d\geq768$ encoders. \textsc{Shard} reuses the baseline's
-ct--pt arithmetic but not its half-space score: in exact plaintext algebra it
-reranks in the full space (Section~\ref{sec:shard}). Its own retrieval quality
-is evaluated in Section~\ref{ssec:shard-utility}.
-
-% ----------------------------------------------------------------
-\subsection{Baseline latency (recap)}\label{ssec:latency}
-
-End-to-end latency of the global-linear baseline is reported in full
-in~\cite{ref_alpha}; the point that matters for \textsc{Shard} is
-architectural. The pipeline reranks only the $K_{\mathrm{cands}}{=}40$
-stage-1 candidates, not $10^6$, giving a server-side $p_{95}$ of
-$219$--$356$~ms and $\approx578$~ms end-to-end once HTTP/JSON framing is
-added; the local PQ stage---not CKKS---reduces $10^6$ documents to $40$, so
-the cryptographic cost is independent of corpus size $N_{\mathrm{docs}}$.
-\textsc{Shard} adds a two-stage rescoring whose marginal online cost is
-measured in Section~\ref{ssec:shard-cost}.
-
-% ----------------------------------------------------------------
-\subsection{SHARD: utility and online cost}\label{ssec:shard-utility}
-% ----------------------------------------------------------------
-
-The experiments above characterise the global-linear baseline. We now
-evaluate \textsc{Shard} on the same cached embeddings, computing the
-geometry with \texttt{numpy}. This verifies the plaintext identity; it is not
-a substitute for measuring CKKS approximation in an end-to-end prototype.
-
-The corrected protocol exposes an error in the earlier comparison. Documents
-use $V^\top(x-\mu)$, but a ranking-preserving scoring query must use
-$V^\top q$. Centring both sides adds a document-dependent term and changes
-the ranking. Experiment~23 evaluates raw, legacy-centred, corrected
-half-PCA, and corrected two-stage scores on every judged query in six
-BEIR~\cite{ref_beir}
-and four MIRACL cells, with $10^4$ paired-bootstrap resamples. In an
-independent float64 check the corrected full score and raw score have the
-same complete ordering in all tested queries (maximum numerical error
-$7.71\times10^{-16}$). Table~\ref{tab:shard-beir} shows that the $d/4$ SHARD
-shortlist followed by corrected full reranking remains within $0.009$ nDCG
-of raw; its small residual delta is shortlist recall, not score distortion.
+The utility audit separates an algebraic fact from a systems question.
+Documents use $V^\top(x-\mu)$, whereas a ranking-preserving scoring query
+must use $V^\top q$: centring both sides adds a document-dependent term and
+can change the ranking. Experiment~23 evaluates raw, legacy-centred,
+corrected half-PCA and corrected two-stage scores on every judged query in
+six BEIR~\cite{ref_beir} and four MIRACL~\cite{ref_miracl} cells. In a separate float64 check,
+the corrected full score and the raw score induce the same complete ordering
+for every tested query (maximum numerical error
+$7.71\times10^{-16}$). This verifies the score identity after a document has
+reached the reranker; it says nothing by itself about candidates omitted by
+the public router. Tables~\ref{tab:shard-beir} and~\ref{tab:shard-miracl}
+describe that end-to-end shortlist effect, and the multiplicity-controlled
+test below asks whether it is small enough to meet explicit margins.
 
 \paragraph{Why this is not merely ``do not truncate''.} A reader might
 object that the baseline could also rerank full-dimensionally by storing
@@ -1425,7 +673,7 @@ e5-small & ArguAna  & $0.358$ & $-0.038\,[{-}.046,{-}.030]$ & $-0.030\,[{-}.038,
 \includegraphics[width=0.90\linewidth]{fig_shard_beir.pdf}
 \caption{BEIR utility after correcting query centring. The corrected
 half-PCA gap is smaller than the legacy result but remains dataset-dependent;
-the $d/4$ router followed by corrected full scoring stays close to raw.}
+the remaining two-stage delta is attributable to the $d/4$ router.}
 \label{fig:shard-beir}
 \end{figure}
 
@@ -1433,9 +681,10 @@ the $d/4$ router followed by corrected full scoring stays close to raw.}
 The corrected half-PCA result changes the interpretation. Truncation remains
 significantly harmful on five cells, but e5-base/NFCorpus is effectively
 unchanged ($\Delta=-0.00002$); much of the previous baseline gap came from
-query centring rather than discarded dimensions. The SHARD $d/4$ deltas stay
-between $-0.008$ and $+0.001$, confirming the rank-preserving score and
-showing the remaining shortlist effect without overstating truncation.
+query centring rather than discarded dimensions. The \textsc{Shard} point
+deltas in these six cells range from $-0.008$ to $+0.001$. They quantify
+routing loss, not error in the exact reranking score, and should not be read
+as a non-inferiority conclusion before multiplicity correction.
 
 \paragraph{Multilingual replication at $10^5$ scale (MIRACL).}
 To test whether the BEIR pattern holds on a large, \emph{multilingual}
@@ -1444,13 +693,14 @@ protocol on MIRACL---the canonical multilingual IR benchmark (binary
 judgements scored with nDCG@10)---for two typologically distinct languages
 with manageable corpora: Swahili (Bantu, Latin script; $131{,}924$ passages,
 $482$ dev queries) and Bengali (Indo-Aryan, Bengali script; $297{,}265$
-passages, $411$ queries). Table~\ref{tab:shard-miracl} shows the same
-pattern at $10^5$-document scale. Corrected half-PCA loses $0.012$--$0.016$
+passages, $411$ queries). Table~\ref{tab:shard-miracl} extends the
+descriptive comparison to $10^5$-document scale. Corrected half-PCA loses $0.012$--$0.016$
 nDCG on e5-base and $0.039$--$0.053$ on e5-small; the legacy centring error
 is separately visible in every row. The corrected $d/4$ SHARD pipeline is
 equal to raw on e5-base and within $0.006$--$0.009$ on e5-small. This
-reinforces $d/4$ as a reasonable router, while attributing each loss to the
-right source.
+variation is precisely why the next analysis tests cases separately rather
+than turning a small range of point estimates into a general preservation
+claim.
 
 \begin{table}[tbp]
 \centering
@@ -1475,6 +725,172 @@ e5-small & Bengali ($297$k) & $0.688$ & $-0.033\,[{-}.046,{-}.020]$ & $-0.039\,[
 \end{tabular}
 \end{table}
 
+\paragraph{Multiplicity-controlled non-inferiority.}
+Experiment~32 recomputes paired per-query nDCG@10 and Recall@100 for the raw
+full-corpus ranker and the corrected two-stage pipeline in all ten
+encoder--dataset cases. The candidate count is $K=200$ in the main analysis;
+$K=400$ is a routing-sensitivity analysis. The margins,
+$0.01$ for nDCG@10 and $0.02$ for Recall@100, were frozen from the
+pre-existing Experiment~27 utility-matching protocol rather than fitted to
+these observations. For each case and metric, the one-sided hypothesis is
+\[
+ H_0:\mathbb{E}\!\left[M_{\textsc{Shard}}-M_{\mathrm{raw}}\right]
+       \leq -\eta
+ \quad\text{against}\quad
+ H_1:\mathbb{E}\!\left[M_{\textsc{Shard}}-M_{\mathrm{raw}}\right]
+       > -\eta .
+\]
+We use a paired query bootstrap under the boundary null
+($10{,}000$ resamples, seed 20260730) and Holm correction over the full
+family of ten cases, two candidate counts and two metrics (40 decisions)
+\cite{ref_holm}.
+Table~\ref{tab:shard-ni-cases} reports the observed paired deltas and the
+Holm decisions.
+
+\begin{table}[tbp]
+\centering
+\caption{Case-level non-inferiority of corrected \textsc{Shard} relative to
+raw retrieval. Each entry is the mean paired delta followed by the
+multiplicity-controlled decision (P: reject the non-inferiority null; F:
+do not reject). Margins are $0.01$ for nDCG@10 and $0.02$ for Recall@100.}
+\label{tab:shard-ni-cases}
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Encoder & Dataset & \multicolumn{2}{c}{$K=200$} &
+\multicolumn{2}{c}{$K=400$ sensitivity} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+ & & nDCG@10 & Recall@100 & nDCG@10 & Recall@100 \\ \midrule
+e5-small & SciFact  & $-.0085$/F & $-.0357$/F & $-.0060$/F & $-.0117$/F \\
+e5-small & NFCorpus & $-.0017$/P & $-.0068$/F & $-.0011$/P & $+.0004$/P \\
+e5-small & ArguAna  & $-.0019$/P & $-.0243$/F & $-.0002$/P & $-.0136$/F \\
+e5-base  & SciFact  & $+.0011$/P & $-.0050$/F & $+.0000$/P & $+.0000$/P \\
+e5-base  & NFCorpus & $-.0006$/P & $+.0020$/P & $-.0004$/P & $+.0015$/P \\
+e5-base  & ArguAna  & $-.0008$/P & $-.0307$/F & $+.0002$/P & $-.0100$/P \\
+e5-small & MIRACL Swahili & $-.0064$/F & $-.0409$/F & $-.0052$/F & $-.0242$/F \\
+e5-small & MIRACL Bengali & $-.0085$/F & $-.0473$/F & $-.0049$/F & $-.0239$/F \\
+e5-base  & MIRACL Swahili & $+.0003$/P & $-.0011$/P & $+.0000$/P & $+.0032$/P \\
+e5-base  & MIRACL Bengali & $+.0000$/P & $-.0062$/P & $+.0000$/P & $-.0006$/P \\
+\midrule
+\multicolumn{2}{@{}l}{Holm passes} & $7/10$ & $3/10$ & $7/10$ & $6/10$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+An equal-case macro analysis over all $5{,}834$ queries, reported separately
+from the 40-test Holm family, prevents the larger query sets from silently
+dominating the average.
+At $K=200$, the macro nDCG delta is $-0.002704$ (one-sided lower bound
+$-0.004094$, $p<0.0001$) and passes its $0.01$ margin, whereas the
+Recall@100 delta is $-0.019597$ (lower bound $-0.023256$, $p=0.4381$) and
+fails its $0.02$ margin. With $K=400$, the macro deltas are $-0.001758$
+(lower bound $-0.002890$, $p<0.0001$) and $-0.007874$ (lower bound
+$-0.010582$, $p<0.0001$), so both macro tests pass. All bounds are one-sided
+$95\%$ bootstrap bounds. Across the
+case-level family, only 23 of 40 Holm decisions pass. Thus increasing the
+candidate budget improves the recall evidence, but neither the exact score
+identity nor the macro averages establish broad utility preservation across
+encoders, datasets and metrics.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.98\linewidth]{fig_noninferiority.pdf}
+\caption{Primary $K=200$ case-level non-inferiority audit. Markers show the
+Holm decision from the full frozen 40-hypothesis family; horizontal segments
+connect each paired mean to its one-sided $95\%$ lower bound, and dashed
+lines show the frozen margins. The asymmetry between nDCG@10 ($7/10$ passes)
+and Recall@100 ($3/10$) prevents a single utility-preservation conclusion.}
+\label{fig:noninferiority}
+\end{figure}
+
+\paragraph{Prefix and partition design ablation.}\label{ssec:shard-design}
+Experiment~31 tests whether the preceding operating point is an artefact of
+variance-ordered PCA prefixes or unbalanced semantic cells. The design was
+locked before the full run: one e5-small pool of $50{,}000$ documents,
+$500$ queries split into a $40\%$ calibration subset and $300$ held-out
+queries, three public-prefix rules (PCA, task-ordered axes fitted only on the
+calibration queries, and a seeded random orthogonal basis), three partition
+rules, $d_{\mathrm{pub}}\in\{48,96,192\}$,
+$C\in\{16,64,256\}$ and $K\in\{100,200\}$. This yields 81 structural
+settings, 18 utility rows, 162 partition/cost rows and 405 alignment rows
+over five global anchor budgets. Table~\ref{tab:shard-design} reports
+representative slices rather than selecting a single favourable endpoint.
+
+\begin{table}[tbp]
+\centering
+\caption{Representative slices of the frozen design ablation (e5-small).
+Panel A uses $d_{\mathrm{pub}}=96$, $K=200$; its deltas are relative to raw
+retrieval. Panel B fixes a PCA prefix, $d_{\mathrm{pub}}=96$, $C=64$ and
+$K=200$. Panel C fixes PCA+k-means and $d_{\mathrm{pub}}=96$.
+NN denotes full-space top-10 neighbour overlap.}
+\label{tab:shard-design}
+\scriptsize
+\setlength{\tabcolsep}{5pt}
+\textit{A. Prefix and routing utility}\\[-2pt]
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Prefix & $\Delta$ nDCG@10 & $\Delta$ R@100 & public NN & top-10 agree. \\ \midrule
+PCA          & $-.01829$ & $-.03667$ & $.3836$ & $.884$ \\
+task-ordered & $-.01814$ & $-.03667$ & $.3813$ & $.882$ \\
+random       & $-.00913$ & $-.02333$ & $.1922$ & $.607$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{4pt}
+\textit{B. Partition balance, residual locality and active cells}\\[-2pt]
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Partition & cell-size CV & same-cell NN & active cells \\ \midrule
+k-means          & $.2393$  & $.4945$ & $19.78$ \\
+balanced k-means & $.00055$ & $.4430$ & $23.08$ \\
+random balanced  & $.00055$ & $.0148$ & $61.30$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{4pt}
+\textit{C. Minimum-norm alignment under diffuse anchors}\\[-2pt]
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$C$ & global $m$ & residual R@1 & target cosine \\ \midrule
+$16$  & $512$   & $1.000$ & $.381$ \\
+$64$  & $512$   & $.328$  & $.185$ \\
+$256$ & $512$   & $.047$  & $.086$ \\
+$256$ & $8\,192$ & $1.000$ & $.430$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.98\linewidth]{fig_design_ablation.pdf}
+\caption{Minimum-norm residual-gallery R@1 across the frozen prefix and
+partition grid at $d_{\mathrm{pub}}=96$, diffuse global budget $m=512$,
+64 targets and a 1,000-record gallery. Increasing $C$ generally disperses
+anchors, while prefix and partition choices modulate recovery; none creates
+a hard alignment threshold.}
+\label{fig:design}
+\end{figure}
+
+Only six of the 18 utility rows fall within both inclusive point tolerances
+($0.01$ nDCG@10 and $0.02$ Recall@100, numerical tolerance
+$10^{-12}$). This count is a descriptive screen, not a replacement for the
+case-level non-inferiority tests above. At the displayed $d_{\mathrm{pub}}$,
+a random prefix roughly halves public-neighbour overlap relative to PCA, but
+also lowers top-10 agreement to $.607$ and misses the Recall@100 tolerance.
+Task ordering is almost indistinguishable from PCA in this slice.
+
+Partition balancing exposes a different trade-off. Capacity-constrained
+k-means reduces cell-size CV from $.239$ to $.00055$ and lowers same-cell
+neighbour retention from $.495$ to $.443$, while increasing the mean active
+cell count from $19.78$ to $23.08$. Random balanced assignment nearly removes
+semantic same-cell edges ($.0148$) but touches $61.30$ of 64 cells per query.
+The alignment slice retains the compartmentalisation trend: at a diffuse
+$m=512$, R@1 falls from $1.000$ at $C=16$ to $.047$ at $C=256$, but reaches
+$1.000$ again when $m=8\,192$ even though mean recovered cosine is only
+$.430$. No tested prefix or partition simultaneously minimizes routing loss,
+public leakage, alignment exposure and active-cell cost.
+
 % ----------------------------------------------------------------
 \paragraph{Online cost and the $C$ trade-off.}\label{ssec:shard-cost}
 % ----------------------------------------------------------------
@@ -1494,7 +910,7 @@ of in-cell alignment evidence but costs more active-cell query transforms. The
 numbers are consistent across encoders (e5-base spans $\approx 9$--$35$
 cells over the same grid). Active cells grow because $k$-means cells are
 finer than a query's neighbourhood; a deployment tunes $(C,
-K_{\mathrm{cands}}, d_{\mathrm{pub}})$ to balance alignment resistance,
+K_{\mathrm{cands}}, d_{\mathrm{pub}})$ to balance alignment compartmentalisation,
 stage-1 recall and upload, and the micro-key extreme ($C{=}N$) is the
 endpoint where every candidate is its own cell ($\approx K_{\mathrm{cands}}$
 queries).
@@ -1744,7 +1160,7 @@ $0.373$/$0.516$. Rank-deficient Procrustes is weaker in this grid.
 \centering
 \caption{Checkpoint-compatible GTR text outcome in the globally largest
 public cell (12 AG News targets per geometry, two keys). Each cell reports
-input cosine / token-F1 / BLEU. Values are descriptive means; raw and
+input cosine / token-F1 / BLEU~\cite{ref_bleu}. Values are descriptive means; raw and
 exact-key oracle are numerically identical, so they share one row.}
 \label{tab:shard-text}
 \small
@@ -1774,8 +1190,110 @@ control and supports no PII-protection claim. It is reported to prevent a
 favourable token-F1 result from being relabelled as sensitive-attribute
 security.
 
+\paragraph{Adaptive recovery on the disclosed SHARD view.}
+\label{ssec:shard-adaptive}
+Experiment~30 asks whether an observer trained on a hash-disjoint auxiliary
+split can recover residual geometry that minimum-norm alignment leaves unidentified,
+and whether such recovery increases semantic reference leakage. It reuses the
+actual cached GTR/\textsc{Shard} views from Experiment~29 but protects AG News
+test records and trains only on $40{,}000$ unique AG News training records.
+The corpus follows the AG News benchmark introduced by
+Zhang et al.~\cite{ref_agnews}.
+Normalized-text SHA-256 hashes are deduplicated and every hash shared with the
+protected split is excluded before balanced reference sampling. The protected
+and auxiliary sets are therefore exactly hash-disjoint.
+
+The frozen grid contains the two geometries
+$(d_{\mathrm{pub}},C)=(192,16),(384,32)$ and
+$m\in\{8,16,32,64\}$ in-cell pairs. It evaluates 199 unique target texts,
+216 target--geometry observations from 27 eligible cells, and 3,672
+method--target rows. Sampling is cell-balanced and eligibility-conditioned:
+13 of 16 cells cover $97.8\%$ of the protected AG rows in the first geometry,
+whereas 14 of 32 cover $71.6\%$ in the second; eight targets are sampled per
+eligible cell. The equal-geometry summaries are therefore not
+population-weighted estimates. The observer is granted the public prefix, cell
+identifier, keyed residual, PCA basis and mean. A neural
+prefix-to-native-residual prior is fitted only on the hash-disjoint,
+same-domain AG News training split. Cell-local cross-validation then selects
+among minimum-norm OLS,
+prior completion of the unidentified null space, and a frozen ridge grid.
+An independent \texttt{all-mpnet-base-v2} Sentence-Transformers
+encoder~\cite{ref_sbert,ref_mpnet} judges target-to-retrieved semantic similarity; it
+is not the GTR representation being attacked.
+
+\begin{table}[tbp]
+\centering
+\caption{Adaptive residual recovery and disjoint-reference outcomes,
+averaged equally over two fixed geometries (216 target--geometry
+observations). ``Class'' is the AG News class of the top-1 auxiliary
+reference; ``judge'' is target-to-reference cosine from the independent
+all-mpnet encoder. Intervals in the adaptive rows are paired
+adaptive-minus-prefix residual-cosine intervals.}
+\label{tab:shard-adaptive}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Observer view & $m$ & residual cosine & class top-1 & judge top-1 \\ \midrule
+prefix only       & --- & $.0000$ & $.7376$ & $.6493$ \\
+unknown cell key  & --- & $.0018$ & $.7376$ & $.6504$ \\
+universal prior   & --- & $.2208$ & $.7424$ & $.6505$ \\
+minimum-norm OLS  & $8$  & $.1887$ & $.7280$ & $.6488$ \\
+minimum-norm OLS  & $64$ & $.5199$ & $.7424$ & $.6482$ \\
+prior-null OLS    & $8$  & $.2683$ & $.7473$ & $.6505$ \\
+adaptive CV       & $8$  & $.2251\,[.2006,.2524]$ & $.7473$ & $.6496$ \\
+adaptive CV       & $64$ & $.5287\,[.5176,.5418]$ & $.7473$ & $.6486$ \\
+raw               & --- & $1.0000$ & $.7373$ & $.6505$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.98\linewidth]{fig_adaptive_semantic.pdf}
+\caption{Adaptive recovery on the hash-disjoint AG News game. Descriptive
+$95\%$ hierarchical intervals resample cells and then targets within each
+geometry, with the two geometry means weighted equally. Residual geometry is
+increasingly recovered as in-cell pairs accumulate, whereas class retrieval
+and independent all-mpnet semantic similarity remain near the already
+informative public-prefix controls.}
+\label{fig:adaptive}
+\end{figure}
+
+Cross-validation is performed once per eligible cell and pair budget:
+ordinary OLS is selected in 74 of 108 fits and prior-null completion in 34,
+with no ridge value selected. Applied to eight targets per cell, these
+choices account for 592 and 272 of the 864 target-level adaptive rows,
+respectively. Thus the attack does recover residual geometry: at $m=8$ the
+descriptive paired interval excludes zero, and at $m=64$ its mean cosine
+reaches $.529$. The semantic outcome is different. Class top-1 is already $.738$
+from the prefix and changes only to $.747$ under the adaptive view, while the
+independent judge remains near $.65$ for prefix, unknown-key, adaptive and
+raw views. Adaptive-minus-prefix judge intervals span zero both at $m=8$
+($[-.00183,.00252]$) and $m=64$ ($[-.00654,.00382]$). No retrieved top-1
+reference has the target's exact normalized-text hash.
+
+This is a negative result for any claim that the residual cannot be learned,
+but not evidence that the adaptive model erases semantic leakage: in this
+game, coarse disjoint-reference semantics are already dominated by the
+deliberately public prefix. Conversely, stable automatic-label and
+all-mpnet scores do not establish resistance to end-to-end inversion. The
+experiment is neither a replication of ALGEN, ZSInvert or LAGO nor a
+universal result over decoders, encoders, languages or corpora
+\cite{ref_algen,ref_zsinvert,ref_lago}.
+
+\paragraph{Protocol amendment.}
+The first frozen full command stopped during reference selection, before
+encoding, model fitting, attack evaluation or inspection of any numerical
+outcome, because the sampled training split contained duplicate normalized
+texts. The recorded amendment makes one deterministic data-integrity change:
+retain the first source-order occurrence of each within-training hash before
+sampling. All targets, geometries, models, hyperparameters, metrics and seeds
+remain fixed; the pre- and post-amendment script hashes are retained with the
+artifact.
+
 \FloatBarrier
-\subsection{SHARD: the public channel leaks coarse structure}\label{ssec:shard-leak}
+\subsection{Public-channel and cross-release leakage}\label{ssec:shard-leak}
 % ----------------------------------------------------------------
 
 The baseline's public PQ index sits on the full protected space and
@@ -1811,7 +1329,7 @@ More cells localise the leak further, and the micro-key variant removes it
 entirely. \textsc{Shard} therefore shrinks, but does not zero, the
 neighbour graph available to an honest-but-curious server.
 
-\paragraph{Baseline: a PQ-only hardened store.} A natural alternative to
+\paragraph{Baseline: a PQ-only lossy store.} A natural alternative to
 cell-keying is to publish product-quantization codes of the rotated store
 and rerank from them---a \emph{PQ-only} defense. We compare it on the same
 data and leakage metric (Table~\ref{tab:shard-pq-only}); the result is an
@@ -1822,16 +1340,20 @@ quantization blurs the high-variance directions the prefix exposes. But that
 loss is the catch: PQ-only reranks from a reconstruction of cosine only
 $0.67$--$0.83$ to the true vector, so retrieval quality degrades, whereas
 \textsc{Shard}'s per-cell orthogonal keys cancel and rerank \emph{exactly}
-(cosine $1.000$)---the raw-nDCG recovery of Section~\ref{ssec:shard-utility}
-that PQ-only cannot match. The two are different points on the
-privacy/utility frontier: PQ-only buys a smaller footprint and lower coarse
-leak at a retrieval-quality cost; \textsc{Shard} preserves the plaintext score
-and instead localises the residual leak to cells (and removes it at the
+(cosine $1.000$) for candidates that reach the second stage. That algebraic
+advantage does not guarantee that the public router retrieves every relevant
+candidate: the mixed non-inferiority decisions in
+Section~\ref{ssec:shard-utility} measure the resulting end-to-end gap. The
+two are different points on the
+leakage/utility frontier: PQ-only buys a smaller footprint and lower coarse
+leak at a retrieval-quality cost; \textsc{Shard} preserves each reranked
+candidate's plaintext score and instead localises the residual leak to cells
+(and removes it at the
 micro-key limit, Section~\ref{ssec:shard-micro}).
 
 \begin{table}[tbp]
 \centering
-\caption{A PQ-only hardened store vs.\ \textsc{Shard} ($100\,000$ documents,
+\caption{A PQ-only lossy store vs.\ \textsc{Shard} ($100\,000$ documents,
 $1000$ probes). Rerank fidelity is the cosine of the channel used for
 scoring to the true vector (\textsc{Shard}'s cell-keyed residual cancels
 exactly; PQ-only is lossy); NN-overlap@10 is the full-space top-10 structure
@@ -1961,9 +1483,7 @@ not unlinkable. Because clean and fp16 persistent prefixes also permit a
 near-zero distance threshold, this threshold-free MNN diagnostic is
 conservative for the unchanged-prefix channel.
 
-% ----------------------------------------------------------------
-\subsection{A formally calibrated Gaussian release}\label{ssec:shard-vs-dp}
-% ----------------------------------------------------------------
+\paragraph{A formally calibrated Gaussian release.}\label{ssec:shard-vs-dp}
 
 The earlier isotropic-noise sweep remains only a distortion diagnostic: it
 had no adjacency relation, clipping rule or privacy accountant. Experiment~27
@@ -2066,275 +1586,417 @@ storage and onboarding costs are not evaluated here.
 % =====================================================================
 \FloatBarrier
 \section{Discussion}\label{sec:discussion}
-% =====================================================================
 
-\paragraph{What compartmentalisation buys---and what it does not.} Cell keys
-remove one globally shared residual orientation. Under diffuse disclosure,
-that shifts the required \emph{global} pair budget because each cell sees
-only a fraction of the pairs. Experiment~24 shows the shift directly, but it
-also shows why it is not a privacy threshold: minimum-norm OLS uses the
-observed anchor span and re-identifies records from roughly $32$--$36$
-in-cell pairs, far below $d_{\mathrm{priv}}=288$. Micro-keys remove shared
-residual edges, but norms and the prefix remain stable. Thus $C$ is a
-compartmentalisation--cost knob, not a security parameter. The positive
-result that survives is useful but narrow: corrected scoring preserves raw
-ranking, and diffuse evidence accumulates more slowly per cell. The negative
-result is equally central: the stored view remains linkable and is not a
-cancellable template.
+The corrected score identity is useful, but it is only one layer of the
+retrieval pipeline. Once a document enters the second stage, the public
+prefix and cell-keyed residual reproduce its raw inner product up to a
+query-dependent constant. The router decides which documents reach that
+stage, and Experiment~32 shows why the distinction matters. At $K=200$,
+equal-case macro nDCG@10 meets the frozen non-inferiority margin while
+Recall@100 does not; after Holm correction, the corresponding case counts
+are only $7/10$ and $3/10$. Doubling the candidate budget makes both macro
+tests pass, yet the case counts remain $7/10$ and $6/10$. The defensible
+utility statement is therefore conditional: scoring is exact inside the
+shortlist, and a larger shortlist reduces average routing loss in this
+audit, but the present evidence does not support universal end-to-end
+preservation.
 
-\paragraph{Encoder selection is part of the protocol.} The baseline
-protective wrapper is metric-preserving only for the score it actually
-implements. Once query centring is corrected, the half-PCA gap is strongly
-encoder- and dataset-dependent: it is negligible for e5-base/NFCorpus but
-reaches $0.053$ nDCG on MIRACL/Swahili with e5-small. Encoder and projection
-width should therefore be selected from corrected, graded relevance metrics
-on the deployment distribution; neither dimension nor $\sigma_{rec}$ is a
-privacy or utility guarantee.
+The design ablation prevents that routing result from being attributed to one
+arbitrary PCA/k-means choice. A random public basis reveals less nearest-
+neighbour structure in the displayed slice, but sacrifices shortlist
+agreement; balanced semantic cells reduce size imbalance and some same-cell
+leakage, but activate more keys; semantics-free balanced cells nearly remove
+same-cell neighbours while touching almost every cell. Only six of 18
+utility rows meet both descriptive point tolerances, and no design dominates
+utility, public leakage, alignment and active-cell cost. These are choices on
+a measured frontier, not interchangeable ``privacy settings.''
 
-\paragraph{The role of the rotation $R$: obfuscation, not a primitive.}
-We state this as plainly as possible: \emph{the secret rotation is an
-empirical obfuscation layer, not a cryptographic primitive}. It
-contributes a defence channel orthogonal to SVD truncation, and even at
-$k/d = 1.0$ the unknown-$R$ regime reduces off-the-shelf Vec2Text BLEU
-to the noise floor---but the paper also reports that a known-$R$ attacker
-gains nothing beyond SVD and that a known-plaintext attacker recovers the
-orientation with standard Procrustes alignment. The aligned Vec2Text
-stress test does not recover text or typed PII, but its raw baseline is
-already near the reconstruction floor. Experiment~29 repairs that control in
-a separate, checkpoint-compatible GTR case: an unknown cell key lowers
-off-the-shelf reconstruction, but the public prefix and a small known-pair span
-restore part of it. Because that test grants $V$ and $\mu$, uses native
-unnormalised GTR vectors and does not train on SHARD outputs, a corpus-adapted
-or universal decoder is still untested. The rotation's value proposition is
-therefore limited: it is a cheap obstacle
-for a weak unknown-orientation attacker, not a security guarantee. The
-scientific weight of the paper is the measured privacy/latency/accuracy
-trade-off and the documented failure modes, not the rotation.
+Compartmentalisation has a similarly bounded interpretation. Cell-specific
+keys remove a single residual orientation shared by the whole collection,
+so diffuse known pairs accumulate more slowly in any one cell. They do not
+create a cryptographic threshold. A minimum-norm observer exploits the span
+of the available anchors and exceeds $0.9$ residual-gallery R@1 with roughly
+$32$--$36$ in-cell pairs, long before the complete orthogonal key is
+identifiable. Increasing $C$ spreads an untargeted disclosure budget but
+does not protect a cell on which the observer can concentrate. The cell
+count is consequently a compartmentalisation--cost control, not a security
+parameter.
 
-\paragraph{What CKKS hides and what it does not.} In the baseline prototype,
-CKKS hides the numerical scoring query and approximate score values from an
-honest-but-curious evaluator that lacks the secret key. Experiment~26 now
-executes that path for SHARD itself and shows that CKKS approximation preserves
-the measured order, but implementation evidence does not enlarge the security
-claim. CKKS does \emph{not} hide active cells, ciphertext counts, the
-identifiers of candidates produced by stage-1 filtering, or the distances
-implicit in their order. Section~\ref{ssec:alignment-pq} also shows that public PQ
-codes preserve substantial local geometry even before observing queries.
-An access-pattern attacker can therefore, over many queries, build a
-co-occurrence model of which documents are co-retrieved.
-Composing the pipeline with a PIR-style retrieval primitive (Tiptoe
-\cite{ref_tiptoe}, SealPIR \cite{ref_sealpir}, OnionPIR
-\cite{ref_onionpir}, SimplePIR \cite{ref_simplepir}) is the natural
-remedy; ours is engineered to be PIR-friendly because the
-ct-pt operations on the server are stateless and cluster-local.
+The text and adaptive experiments make the same boundary visible from other
+angles. In the checkpoint-compatible GTR study, an unknown cell key lowers
+off-the-shelf reconstruction relative to the exact-geometry control, but the
+public prefix already carries substantial signal and a small known-pair span
+recovers part of it. The hash-disjoint same-domain adaptive observer then confirms that
+the unidentified residual is learnable: residual cosine rises to $.225$ with
+eight pairs and $.529$ with 64. Its independent semantic-reference score
+does not rise, not because the full view is semantically opaque, but because
+the prefix-only score is already essentially the same as the raw score. The
+experiment therefore separates two failure modes---learnable residual
+geometry and prefix-dominated semantic leakage---rather than averaging them
+into a single privacy number.
 
-\paragraph{Parameter selection.} In the earlier baseline, the selected configuration is
-$\approx 1.7\times$ faster than the TenSEAL stock parameters at the same
-parameter-table security bound and within $\Delta\mathrm{Acc@1}\leq 1$~p.p.\
-of baseline\_proj. We reiterate that this speed-up is structural---ct-pt
-needs one multiplicative level, hence a shorter modulus chain---rather than
-a product of the learned surrogate, which only serves to extrapolate
-latency to unbenchmarked configurations or hardware. The selection runs
-offline at no per-query cost. These timings cannot be transferred directly
-to SHARD because its residual dimension, active-cell multiplicity and packing
-layout differ.
+Across releases, the unchanged prefix, residual norms and---for cell
+keys---within-cell Gram structure permit strong record linkage. Micro-keys
+remove shared residual products, not these other invariants. Thus re-keying
+should not be described as deletion, unlinkability or a cancellable-template
+guarantee.
 
-% =====================================================================
+CKKS addresses a different channel. The implemented block-SIMD path keeps
+the numerical score error small and reduces encrypted query upload, but it
+runs locally in-process on the CPU and returns one ciphertext per candidate.
+It does not conceal the stage-1 candidate identifiers, active cells,
+ciphertext counts or repeated-query access patterns. The reported
+$2.4$--$3.2$~s latencies and serialized byte counts are reproducible
+component measurements, not networked-service latency or throughput claims.
+A deployment would still need ANN integration, RTT/TLS and concurrency
+measurements and, if access-pattern privacy is required, a PIR- or
+ORAM-style composition.
+
+Finally, the calibrated Gaussian release is a contrast in guarantees rather
+than a claim that geometric keying dominates differential privacy. It has an
+explicit replacement adjacency and accountant, whereas \textsc{Shard} has
+neither. In the measured grid, strong Gaussian noise destroys retrieval and
+the few settings that match the chosen utility targets have high
+clean-reference linkage. That observation documents one difficult operating
+region for one mechanism; it does not convert an empirical linkage rate into
+a privacy budget or establish an impossibility result for private retrieval.
+
 \section{Limitations and Future Work}\label{sec:limits}
-% =====================================================================
 
-\paragraph{Intrinsic limitations.}
-The most important limitation is now measured rather than hypothetical:
-cell-local orthogonal keys compartmentalise known pairs but do not create a
-de-anonymisation threshold. An observer needs full anchor rank to identify a
-generic complete key, yet a minimum-norm map reaches high residual-gallery
-R@1 from roughly $32$--$36$ in-cell pairs. A targeted observer can collect
-those pairs in one public cell, so increasing the global cell count does not
-improve this per-target case.
+The empirical scope is deliberately finite. The utility audit covers two
+encoders and ten BEIR/MIRACL cases, with the largest corpus containing about
+$297{,}000$ passages. The non-inferiority margins were inherited before
+Experiment~32 and were not elicited from a deployment; their practical
+meaning therefore depends on the application. Equal-case macro tests are
+reported separately from the 40 case-level hypotheses and must not replace
+their multiplicity-controlled decisions. The $K=400$ result is a sensitivity
+analysis, not a universally optimal candidate budget. Experiment~31 broadens
+the structural grid but uses one e5-small pool and one held-out self-retrieval
+protocol. Its $6/18$ tolerance count is descriptive and neither an inferential
+non-inferiority result nor evidence that one prefix/partition choice will
+transfer to another task.
 
-The stored representation is also linkable across key epochs. The public
-prefix is unchanged, every orthogonal transform preserves residual norm, and
-cell keys preserve the complete within-cell Gram matrix. Micro-keys remove the
-last shared-geometry channel but retain prefix and norm. Experiment~28 extends
-the same-population audit to two encoders, partial overlap and insert/delete
-churn. It still keeps the embedding of each persistent document fixed; text
-edits, stochastic re-embedding and encoder-version drift are not simulated.
-The numerical linkage rates should not be extrapolated to every deployment,
-but they are sufficient to reject unlinkability and cancellable-template
-claims for the stated construction.
+The adversarial studies also describe specified games, not all possible
+observers. Partial alignment uses one residual encoder and finite native
+galleries. Experiment~30 trains a universal prior on a hash-disjoint split
+and evaluates cell-adaptive recovery on the actual GTR disclosure, but it
+remains a same-domain AG News study with 199 unique protected texts and two
+fixed geometries. Class labels and a frozen all-mpnet encoder are reproducible
+semantic judges, not substitutes for blinded human assessment. The attack is
+not an end-to-end generative decoder and does not replicate the training,
+query access or corpora of ALGEN, ZSInvert or LAGO; its positive residual
+recovery and null semantic deltas should not be generalized beyond the stated
+game. Experiment~29 likewise uses one GTR/Vec2Text checkpoint family and
+small fixed target sets.
 
-The systems evidence is now concrete but still local. Experiment~26 measures
-SHARD transforms, CKKS encryption/decryption, ct--pt evaluation,
-serialization, point-sampled RSS, throughput, score error and ranking flips.
-It excludes preprocessing from online latency and does not include a real
-network, TLS, ANN service, concurrent clients or a packed multi-score response.
-TenSEAL executes this path on the CPU; the RTX~5060 does not accelerate CKKS.
-Most importantly, CKKS does not hide candidate identifiers, active cells,
-ciphertext counts or repeated-query access patterns.
+The cross-release audit adds encoder variation, quantisation and
+insert/delete churn, but persistent documents keep fixed embeddings; text
+edits, stochastic re-embedding and encoder-version drift remain outside that
+game. More encoder families, languages, entity types, membership inference
+and blinded evaluation of non-overlapping semantic lookup are still needed
+before making a general reconstruction claim.
 
-The empirical scope remains bounded. The corrected utility audit covers two
-encoders and ten BEIR/MIRACL cells, with the largest graded corpus at about
-$297\,000$ passages. Partial alignment still uses e5-small residuals, while
-the churn audit covers e5-small and e5-base. The learned inversion experiment
-uses one GTR/Vec2Text checkpoint family, two fixed geometry designs and twelve
-targets per cell. To stay on the corrector's input distribution it uses native
-unnormalised GTR vectors and deliberately grants the observer the exact PCA
-basis and mean; its bootstrap intervals are conditional descriptions, not
-population-wide significance claims. It cannot represent every generative or
-universal inverter. Membership inference and non-overlapping semantic
-reference lookup are not evaluated. The formal Gaussian release covers one
-simple mechanism under public participation and replacement adjacency; it is
-not an add/remove membership guarantee and does not privately learn PCA.
+The systems measurements stop at a local prototype boundary. TenSEAL
+executes CKKS on the CPU, so the workstation's RTX~5060 does not accelerate
+the encrypted path. The timing includes transformation, packing,
+serialization, evaluation and decryption, but excludes a real network,
+TLS, an ANN service, concurrent clients and a packed multi-score response.
+It also does not hide access patterns. The immediate engineering priority is
+therefore to pack multiple returned scores and evaluate the full service
+under load rather than extrapolating the current in-process tail latency.
 
-\paragraph{Priorities for future work.}
-The first systems priority has shifted from implementing block-SIMD to fixing
-the response path it exposed. A useful client/server prototype should pack
-multiple candidate scores per response, include ANN routing and real
-RTT/TLS, and report throughput and tail latency under concurrent load. The
-present phase breakdown supplies a reproducible single-machine baseline for
-that work rather than a production-service forecast.
+At the construction level, the stable prefix, residual norm and shared-cell
+Gram matrix are known invariants rather than speculative weaknesses. An
+asymmetric cell transform
+$z_i=A_c r_i,\ t_{q,c}=A_c^{-\top}r_q$ preserves the query--document inner
+product without automatically preserving document--document norms and Gram
+geometry, but it introduces conditioning, storage and key-management
+questions and should not be presented as a new cryptographic primitive
+without a separate analysis. Any successor must be retested under targeted
+known pairs, multiple releases, population churn and the full server view.
+On the formal side, useful comparisons should add private preprocessing,
+add/remove adjacency and explicit composition rather than relabelling
+empirical obfuscation as differential privacy.
 
-The first construction priority is to remove the invariants exposed by
-Experiments~25 and~28. One candidate is a well-conditioned asymmetric cell transform
-$z_i=A_c r_i$, $t_{q,c}=A_c^{-\top}r_q$, which preserves
-$t_{q,c}^\top z_i=r_q^\top r_i$ without necessarily preserving
-document--document norms or Gram geometry. This direction is related to
-asymmetric scalar-product-preserving encryption and must be positioned as a
-systems composition rather than a new cryptographic primitive. Any variant
-must be retested under the full server view, multiple release epochs,
-text/embedding drift, insert/delete churn and known-pair alignment.
-
-Finally, the learned text experiment should be widened to corpus-adapted and
-universal inverters, more encoder families, entity/PII categories, membership
-inference and semantic lookup against non-overlapping corpora. On the formal
-privacy side, stronger baselines should include private preprocessing,
-add/remove membership adjacency and explicit multi-release composition rather
-than relabelling empirical non-linkage as DP. Both lines need a million-scale
-graded retrieval corpus before deployment-oriented claims are credible.
-
-% =====================================================================
 \section{Conclusion}\label{sec:conclusion}
-% =====================================================================
 
-This study revises both the utility and the security interpretation of
-cell-keyed residual splitting. On utility, the decisive correction is simple:
-fit PCA on centred documents, retain centred coordinates for routing, but use
-the uncentred query for scoring. The resulting full score differs from the raw
-dot product only by a query-dependent constant. Ten BEIR/MIRACL cells confirm
-the identity and show that the earlier query-centring mismatch, not truncation
-alone, caused a substantial part of the reported baseline loss.
+\textsc{Shard} shows that full-dimensional candidate scoring can be separated
+from one globally comparable residual geometry. The score decomposition is
+exact, and cell-specific rotations make diffuse alignment evidence accumulate
+locally. Neither fact is a blanket privacy or retrieval guarantee.
 
-On security, cell keys do compartmentalise diffuse known-pair evidence, but
-the effect is gradual. Minimum-norm alignment recovers the anchor-span
-projection and exceeds $0.9$ residual-gallery R@1 with about $32$--$36$
-in-cell pairs while the full orthogonal key is still underdetermined. The
-global disclosure budget grows as those pairs are spread over more cells,
-yet there is no hard $d_{\mathrm{priv}}$ de-anonymisation threshold and no
-corresponding secure choice of $C$.
+The new utility test makes the qualification quantitative. With $K=200$,
+macro nDCG@10 passes the frozen margin but macro Recall@100 fails, and only
+$7/10$ and $3/10$ case-level Holm decisions pass. At $K=400$, both macro
+metrics pass while the case-level counts improve only to $7/10$ and $6/10$;
+23 of 40 decisions pass overall. Exact reranking therefore coexists with
+dataset- and metric-dependent routing loss. Across 81 structural settings,
+alternative prefixes and partitions move leakage, shortlist agreement,
+cell-locality and active-key cost in different directions; none removes that
+trade-off.
 
-The strengthened GTR outcome test gives the same conclusion in generated
-text. With the exact PCA frame disclosed but no cell-key anchors, mean
-off-the-shelf token-F1 falls from $.665$ to $.242$. The public prefix alone
-retains $.433$, however, and eight-pair OLS reaches $.450$. This is a bounded
-no-anchor benefit, not resistance to targeted or trained reconstruction.
+The security audit is equally mixed. Approximately $32$--$36$ targeted
+in-cell pairs can be enough for high residual record matching even while the
+full key remains unidentified. A hash-disjoint same-domain adaptive observer also
+recovers residual cosine $.225$ with eight pairs and $.529$ with 64, while
+its independent semantic score remains at the already-high public-prefix
+level. Public prefixes, norms and Gram invariants support cross-release
+linkage as well. Real block-SIMD CKKS hides numerical query coordinates from
+the evaluator and cuts query upload, but the measured local layout is slower
+when packed and still exposes candidates and access patterns.
 
-Re-keying also fails the stronger unlinkability game. Residual norms,
-within-cell Gram signatures and the unchanged public prefix link almost every
-record across independently permuted releases. Insert/delete churn weakens
-Gram matching when overlap is low, but not the stable prefix or norm;
-micro-keys remove shared residual edges without closing those channels. The
-formal Gaussian baseline also shows why a different guarantee cannot be
-summarised by one empirical noise knob: useful retrieval returns only where
-clean-reference linkability is already high in the evaluated grid.
-
-The implementation result is similarly specific. Real block-SIMD CKKS keeps
-the score order and sharply reduces query upload, but the current TenSEAL
-layout is slower because it emits one large encrypted response per candidate.
-SHARD should therefore be understood as a rank-preserving
-alignment-compartmentalisation mechanism with explicit leakage and a measured
-cryptographic query path, not as an unlinkable, cancellable, DP or
-cryptographically private document store. Breaking the observed invariants
-and packing the response path are the next construction and systems
-requirements before deployment-oriented privacy claims are warranted.
-
-% =====================================================================
-\section*{Data and code availability}
-% =====================================================================
-
-The standalone SHARD repository at
-\url{https://github.com/sergkurilenko/shard-private-dense-retrieval}
-contains the implementation, experiment configurations, curated
-machine-readable outputs, run metadata, figure-generation code, and the
-canonical and JISA manuscript sources. The SVD/rotation/PQ comparison
-baseline is maintained separately at
-\url{https://github.com/sergkurilenko/hybrid-privacy-aware-semantic-search};
-this repository retains only the three static baseline figures needed by the
-comparison in this article.
-
-Large embedding caches and third-party corpora are not redistributed. The data
-manifest records the source datasets, model revisions, deterministic sampling
-rules, cache formats, and commands needed to rebuild them. For Experiment~29,
-the public artifact includes configurations, sample indices, content hashes,
-numeric case aggregates, bootstrap summaries, and runtime metadata, while raw
-AG News text and decoded case-level text are deliberately omitted. Synthetic
-PII controls and aggregate outcomes remain available for auditing the stated
-scope.
+The resulting contribution is a reproducible characterization of a retrieval
+design with compartmentalised alignment: where its algebra helps, where
+its router loses utility, what its current encrypted implementation costs,
+and which privacy claims its measured attacks rule out. It should be used as
+a constrained design point and an experimental baseline, not as an
+unlinkable, cancellable, differentially private or production-ready document
+store.
 
 % =====================================================================
 \appendix
 % ----------------------------------------------------------------
 \section{Reproduced baseline analyses from the global-linear system}\label{app:baseline}\label{ssec:vec2text}\label{app:projbaselines}\label{app:noise}\label{ssec:adaptive-inversion}
 
-The security analyses of the global-linear baseline are the primary
-contribution of our prior work and are reported there in
-full~\cite{ref_alpha}; we do not reproduce them here and summarise
-only the conclusions the main text relies on. \emph{Off-the-shelf
-\textsc{Vec2Text}} against SVD-truncated and rotated embeddings: an unknown
-rotation drops inversion BLEU to the noise floor, but \emph{only} against a
-non-adaptive inverter---a known rotation, or the known-plaintext alignment
-of Section~\ref{ssec:alignment-pq}, removes the protection.
-\emph{Lightweight projection baselines} (Gaussian and random-orthogonal):
-the choice of projection is an encoder-dependent utility trade-off, not a
-universal privacy primitive. \emph{Matched-distortion Gaussian diagnostic
-(not a DP mechanism)}:
-matched-distortion noise can preserve more raw-neighbour structure than SVD
-at the same $\sigma_{rec}$, so $\sigma_{rec}$ is not a privacy metric.
-\emph{Aligned \textsc{Vec2Text} stress test} (Procrustes alignment then a
-generative corrector): no exact text or typed PII is recovered---but neither
-is it from the raw control, so this test bounds rather than certifies
-resistance. These are exactly the global-key weaknesses that motivate
-\textsc{Shard}.
+The global-linear predecessor is not the contribution evaluated in the main
+text, but its failure modes provide the experimental motivation for
+\textsc{Shard}. We therefore retain the attack settings and numerical
+results below for auditability. The baseline artifact keeps its original
+pinned CKKS environment. The older aligned-Vec2Text stress test used a
+separate memory-capped RTX~4090 profile with roughly 11~GiB free VRAM,
+Python~3.12 and PyTorch~2.6.0+cu124; its timings are not compared with the
+single-workstation measurements in Section~\ref{sec:experiments}.
+
+\subsection{Attacks on the baseline: alignment, PQ leakage, and inversion}\label{ssec:alignment-pq}
+% ----------------------------------------------------------------
+
+We now stress the global-linear baseline with four attacks that step outside
+the primary non-adaptive threat model: known-plaintext alignment of the
+secret rotation, leakage from the public PQ codes, a text-level
+reference-corpus lookup, and an aligned off-the-shelf inverter.
+
+\paragraph{Known-plaintext alignment.} We simulate an attacker who knows
+$m$ pairs $(E(x_i), E_{\mathrm{rot},i})$ and estimates the hidden
+orientation with the orthogonal Procrustes solution
+\cite{ref_schonemann}. The experiment uses e5-small projected to
+$k=192$, five rotation seeds, $400$ held-out probes and a
+$10\,000$-document gallery. The attack is evaluated in embedding space:
+after alignment, the probe should recover its own projected vector and
+retrieve the corresponding document from the gallery. This does not
+measure generated text quality, but it is the relevant precursor to a
+few-shot Vec2Text-style attack because it recovers the native projected
+space given to the inverter.
+
+\begin{table}[tbp]
+\centering
+\caption{Known-plaintext Procrustes attack. $m=-1$ is the known-$R$
+oracle; $m=0$ is no alignment. Values are means over five rotation
+seeds.}
+\label{tab:procrustes}
+\small
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+Known pairs $m$ & Mean cosine & Rel.\ $L_2$ error & Target R@1 & Target R@10 \\ \midrule
+$0$   & $-0.004$ & $1.417$ & $0.000$ & $0.001$ \\
+$10$  & $0.098$  & $1.343$ & $0.005$ & $0.039$ \\
+$50$  & $0.377$  & $1.116$ & $0.722$ & $0.925$ \\
+$100$ & $0.621$  & $0.870$ & $1.000$ & $1.000$ \\
+$192$ & $1.000$  & $1.8{\times}10^{-5}$ & $1.000$ & $1.000$ \\
+$500$ & $1.000$  & $4.9{\times}10^{-7}$ & $1.000$ & $1.000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The conclusion is sharp: the rotation is useful only while aligned
+plaintext anchors are unavailable. With approximately $k$ known pairs,
+the orientation is numerically recovered. Even $50$ pairs do not recover
+the vector perfectly, but they are enough to retrieve the target in the
+top~10 for $92.5\%$ of probes in a $10\,000$-document gallery. This is a
+negative result for broad document-privacy claims and is therefore
+reflected in the threat table.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.58\linewidth]{fig_exp7_procrustes.png}
+\caption{Known-plaintext alignment quickly destroys the unknown-rotation
+assumption. The $x$ axis uses a symlog scale to include $m=0$.}
+\label{fig:procrustes}
+\end{figure}
+
+\paragraph{PQ-code leakage.} We also train public product-quantisation
+codebooks directly in the rotated space and reconstruct approximate
+vectors from codebook + per-document codes alone. On a $20\,000$-document
+sample, the canonical e5-small configuration ($M=48$, 8 bits) preserves
+a mean cosine of $0.953$ to $E_{\mathrm{rot}}$, $67.4\%$ of exact top-10
+neighbours, and $97.1\%$ of exact top-10 neighbours inside the approximate
+top-40 candidate set. Smaller artefacts leak less but remain
+non-negligible (Table~\ref{tab:pq-leakage}).
+
+\begin{table}[tbp]
+\centering
+\caption{Leakage from public PQ codes on a $20\,000$-document rotated
+e5-small sample. Neighbour overlap excludes the query document itself.}
+\label{tab:pq-leakage}
+\small
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$M$ & Bits & Bytes/vector & Cosine to $E_{\mathrm{rot}}$ & NN overlap@10 \\ \midrule
+$24$ & $8$ & $24$ & $0.837$ & $0.384$ \\
+$48$ & $8$ & $48$ & $0.953$ & $0.674$ \\
+$48$ & $6$ & $36$ & $0.904$ & $0.529$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.58\linewidth]{fig_exp7_pq_leakage.png}
+\caption{Public PQ codes preserve both vector direction and substantial
+nearest-neighbour structure in the rotated space.}
+\label{fig:pq-leakage}
+\end{figure}
+
+These results do not invalidate the query-privacy contribution of CKKS,
+but they do narrow the document-privacy interpretation: public PQ
+artefacts and known plaintext anchors should be treated as exposed
+channels. A system requiring stronger document confidentiality needs a
+different static-side primitive or a composition that hides the PQ
+artefact itself.
+
+% ----------------------------------------------------------------
+\paragraph{Reference-corpus lookup after alignment.}\label{ssec:reference-attack}
+% ----------------------------------------------------------------
+
+The Procrustes experiment above is an embedding-space test. We next ask
+whether the same failure mode can become a text-level leakage channel
+without training a generative inverter. The attacker is given the
+protected target vectors, $m$ known plaintext/protected pairs for
+estimating the rotation, and a reference corpus of candidate paragraphs
+with native e5-small embeddings. This models a realistic overlap case:
+some private documents may also occur in a public or previously leaked
+corpus. We use $500$ target paragraphs, $100\,000$ reference decoys,
+five rotation seeds and the same $k=192$ SVD subspace. The overlapping
+reference corpus contains the targets plus the decoys; the disjoint
+reference corpus removes the targets and is used only as a lexical
+nearest-neighbour proxy.
+
+\begin{table}[tbp]
+\centering
+\caption{Reference-corpus lookup attack after known-plaintext alignment.
+The overlapping reference has $500$ targets plus $100\,000$ decoys.
+Jaccard is token-set overlap between the target paragraph and the top-1
+retrieved paragraph. Values are means over five rotation seeds.}
+\label{tab:reference-attack}
+\small
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+Known pairs $m$ & Exact R@1 & Exact R@10 & Jaccard overlap-ref & Jaccard disjoint-ref \\ \midrule
+$0$   & $0.000$ & $0.000$ & $0.006$ & $0.006$ \\
+$10$  & $0.000$ & $0.009$ & $0.009$ & $0.009$ \\
+$25$  & $0.044$ & $0.132$ & $0.055$ & $0.012$ \\
+$50$  & $0.535$ & $0.784$ & $0.543$ & $0.018$ \\
+$100$ & $0.998$ & $1.000$ & $0.999$ & $0.034$ \\
+$192$ & $1.000$ & $1.000$ & $1.000$ & $0.043$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.86\linewidth]{fig_exp9_reference_attack.png}
+\caption{Reference-corpus lookup after known-plaintext alignment. When the
+reference corpus overlaps the protected collection, alignment turns the
+protected vector into an exact paragraph lookup. With a disjoint reference
+corpus, this simple token-overlap proxy remains low; semantic leakage
+there requires a stronger judge or generative attack.}
+\label{fig:reference-attack}
+\end{figure}
+
+The overlap case is severe. With only $50$ known pairs, the attacker
+recovers the exact source paragraph at $53.5\%$ top-1 and $78.4\%$
+top-10 recall among $100\,500$ candidates; with $100$ known pairs,
+top-1 recall rises to $99.8\%$. This is the text-level analogue of the
+embedding-space Procrustes result and makes the static-side limitation
+concrete: if a public or leaked reference corpus overlaps the private
+collection, rotation secrecy is not enough. The disjoint-reference
+numbers are intentionally reported as a boundary condition: token
+Jaccard remains low ($0.034$ at $m=100$ and $0.043$ at $m=192$), so a
+non-overlapping reference corpus requires semantic similarity metrics,
+human judgement, or a generative inverter before one can claim text
+reconstruction.
+
+% ----------------------------------------------------------------
+\paragraph{Aligned Vec2Text inversion stress test.} As a portable
+generative-inversion control on the baseline, we also ran an aligned
+off-the-shelf \textsc{Vec2Text} corrector (GTR-base, $k=d/2$, up to
+$m=500$ Procrustes pairs) against the rotated store. No exact document or
+typed PII is recovered in any case, but the \emph{raw} row is also at the
+reconstruction floor, so this off-the-shelf corrector certifies nothing;
+the open risk is a learned, corpus-adapted decoder. The full setup and
+table are reproduced from~\cite{ref_alpha} in
+Appendix~\ref{ssec:adaptive-inversion}; the result does not contradict
+the exact-lookup failure mode of Section~\ref{ssec:reference-attack}.
+
+% ----------------------------------------------------------------
+\subsection{Baseline utility (recap)}\label{ssec:projection-baselines}\label{ssec:integral}\label{ssec:significance}\label{ssec:beir}
+
+The utility of the global-linear baseline is established in our prior
+work~\cite{ref_vkit,ref_alpha} and is not reproduced here. In brief, at
+$k=d/2$ on the $10^6$-document corpus the PQ$+$CKKS wrapper is
+metric-preserving in $\mathrm{span}(V_k)$ (CKKS-decrypted versus exact
+scores correlate at Pearson $>0.9999$); the SVD step is a mild,
+encoder-dependent denoiser whose apparent Acc@1 gains are \emph{not}
+statistically significant and which \emph{significantly reduces} nDCG@10 on
+graded-relevance BEIR, so $k$ is a tunable accuracy cost rather than a free
+denoiser, met within the end-to-end accuracy budget only for
+retrieval-trained $d\geq768$ encoders. \textsc{Shard} reuses the baseline's
+ct--pt arithmetic but not its half-space score: in exact plaintext algebra it
+reranks in the full space (Section~\ref{sec:shard}). Its own retrieval quality
+is evaluated in Section~\ref{ssec:shard-utility}.
+
+% ----------------------------------------------------------------
+\subsection{Baseline latency (recap)}\label{ssec:latency}
+
+End-to-end latency of the global-linear baseline is reported in full
+in~\cite{ref_alpha}; the point that matters for \textsc{Shard} is
+architectural. The pipeline reranks only the $K_{\mathrm{cands}}{=}40$
+stage-1 candidates, not $10^6$, giving a server-side $p_{95}$ of
+$219$--$356$~ms and $\approx578$~ms end-to-end once HTTP/JSON framing is
+added; the local PQ stage---not CKKS---reduces $10^6$ documents to $40$, so
+the cryptographic cost is independent of corpus size $N_{\mathrm{docs}}$.
+\textsc{Shard} adds a two-stage rescoring whose marginal online cost is
+measured in Section~\ref{ssec:shard-cost}.
+
+\paragraph{Other inherited diagnostics.}
+The remaining global-linear analyses are primary results of our prior
+work~\cite{ref_vkit,ref_alpha}; only the conclusions needed here are
+recalled. With an off-the-shelf \textsc{Vec2Text} inverter, an unknown
+rotation lowers BLEU to the noise floor, but this is a non-adaptive
+observation: revealing the rotation or estimating it from known pairs
+removes that obstacle. Gaussian and random-orthogonal projection controls
+show that projection choice is an encoder-dependent utility trade-off, not
+a universal privacy primitive. A matched-distortion Gaussian diagnostic
+(not a DP mechanism) can preserve more native-neighbour structure than SVD
+at the same reconstruction error, so reconstruction error is not itself a
+privacy metric. Finally, the aligned \textsc{Vec2Text} stress test recovers
+neither exact text nor typed PII, but its raw control is already at the
+reconstruction floor; it therefore bounds that particular checkpoint rather
+than certifying inversion resistance. These limitations motivate the
+stronger observers and explicit failure cases evaluated for \textsc{Shard}.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
+During the preparation of this work, the author used OpenAI Codex to assist
+with software testing, experimental automation, and language revision. After
+using this tool, the author reviewed and edited the content as needed and
+takes full responsibility for the content of the published article.
 
 \begin{thebibliography}{99}\small
 % =====================================================================
 
-\bibitem{ref_sbert} N.\ Reimers and I.\ Gurevych, ``Sentence-BERT:
-Sentence Embeddings using Siamese BERT-Networks,'' in
-\emph{Proc.\ EMNLP-IJCNLP}, 2019, pp.\ 3982--3992.
-
-\bibitem{ref_e5} L.\ Wang, N.\ Yang, X.\ Huang, et al.,
-``Text Embeddings by Weakly-Supervised Contrastive Pre-training,''
-\emph{arXiv:2212.03533}, 2022.
-
-\bibitem{ref_gtr} J.\ Ni et al., ``Large Dual Encoders Are Generalizable
-Retrievers,'' in \emph{Proc.\ EMNLP}, 2022, pp.\ 9844--9855.
-
-\bibitem{ref_bgem3} J.\ Chen, S.\ Xiao, P.\ Zhang, K.\ Luo, D.\ Lian,
-and Z.\ Liu, ``M3-Embedding: Multi-Linguality, Multi-Functionality,
-Multi-Granularity Text Embeddings Through Self-Knowledge Distillation,''
-in \emph{Findings of ACL}, 2024, pp.\ 2318--2335.
-
-\bibitem{ref_dpr} V.\ Karpukhin et al., ``Dense Passage Retrieval for
-Open-Domain Question Answering,'' in \emph{Proc.\ EMNLP}, 2020,
-pp.\ 6769--6781.
-
-\bibitem{ref_colbert} O.\ Khattab and M.\ Zaharia, ``ColBERT: Efficient
-and Effective Passage Search via Contextualized Late Interaction over
-BERT,'' in \emph{Proc.\ ACM SIGIR}, 2020, pp.\ 39--48.
-
 \bibitem{ref_vec2text} J.\ X.\ Morris, V.\ Kuleshov, V.\ Shmatikov, and
 A.\ M.\ Rush, ``Text Embeddings Reveal (Almost) As Much As Text,'' in
-\emph{Proc.\ EMNLP}, 2023.
+\emph{Proc.\ EMNLP}, 2023, pp.\ 12448--12460,
+doi:\ 10.18653/v1/2023.emnlp-main.765.
 
 \bibitem{ref_geia} H.\ Li, M.\ Xu, and Y.\ Song, ``Sentence Embedding
 Leaks More Information than You Expect: Generative Embedding Inversion
@@ -2348,7 +2010,8 @@ Risks in Text Embeddings without Model Queries,'' in \emph{Proc.\ ACL
 
 \bibitem{ref_algen} Y.\ Chen, Q.\ Xu, and J.\ Bjerva, ``ALGEN:
 Few-shot Inversion Attacks on Textual Embeddings via Cross-Model
-Alignment and Generation,'' in \emph{Proc.\ ACL}, 2025.
+Alignment and Generation,'' in \emph{Proc.\ ACL}, 2025,
+pp.\ 24330--24348, doi:\ 10.18653/v1/2025.acl-long.1185.
 
 \bibitem{ref_zsinvert} C.\ Zhang, J.\ X.\ Morris, and V.\ Shmatikov,
 ``Universal Zero-shot Embedding Inversion,'' \emph{arXiv:2504.00147},
@@ -2359,25 +2022,9 @@ Alignment and Generation,'' in \emph{Proc.\ ACL}, 2025.
 Embedding Inversion Attacks via Language Similarity-Aware Graph
 Optimization,'' \emph{arXiv:2505.16008}, 2025.
 
-\bibitem{ref_eguard} T.\ Liu et al., ``EGuard: Defending LLM Embeddings
-Against Inversion Attacks via Text Mutual Information Optimization,''
-in \emph{Proc.\ AAAI}, 2026.
-
-\bibitem{ref_sparse} Y.-C.\ Tsai, H.\ Hsiao, K.-Y.\ Chen, and S.-D.\
-Lin, ``Concept-Aware Privacy Mechanisms for Defending Embedding
-Inversion Attacks,'' \emph{arXiv:2602.07090}, 2026.
-
-\bibitem{ref_nvdp} D.\ El Zein, S.\ Kumar, and J.\ Henderson,
-``Nonparametric Variational Differential Privacy via Embedding Parameter
-Clipping,'' \emph{arXiv:2603.09583}, 2026.
-
-\bibitem{ref_mrl} A.\ Kusupati et al., ``Matryoshka Representation
-Learning,'' in \emph{Advances in Neural Information Processing Systems},
-2022.
-
-\bibitem{ref_vec2vec} R.\ Jha, C.\ Zhang, V.\ Shmatikov, and J.\ X.\
-Morris, ``Harnessing the Universal Geometry of Embeddings,''
-\emph{arXiv:2505.12540}, 2025.
+\bibitem{ref_rag} P.\ Lewis et al., ``Retrieval-Augmented Generation
+for Knowledge-Intensive NLP Tasks,'' in \emph{Advances in Neural Information
+Processing Systems}, vol.\ 33, 2020, pp.\ 9459--9474.
 
 \bibitem{ref_zeng_rag} S.\ Zeng et al., ``The Good and the Bad:
 Exploring Privacy Issues in Retrieval-Augmented Generation (RAG),''
@@ -2387,13 +2034,13 @@ in \emph{Findings of ACL}, 2024, pp.\ 4505--4524.
 Leakage in Embedding Models,'' in \emph{Proc.\ ACM CCS}, 2020,
 pp.\ 377--390.
 
-\bibitem{ref_shokri} R.\ Shokri et al., ``Membership Inference Attacks
-Against Machine Learning Models,'' in \emph{Proc.\ IEEE S\&P},
-2017, pp.\ 3--18.
+\bibitem{ref_ckks} J.\ H.\ Cheon, A.\ Kim, M.\ Kim, and Y.\ Song,
+``Homomorphic Encryption for Arithmetic of Approximate Numbers,'' in
+\emph{Advances in Cryptology---ASIACRYPT 2017}, LNCS 10624, pp.\ 409--437.
 
-\bibitem{ref_carlini} N.\ Carlini et al., ``Extracting Training Data
-from Large Language Models,'' in \emph{Proc.\ USENIX Security},
-2021, pp.\ 2633--2650.
+\bibitem{ref_tenseal} A.\ Benaissa, B.\ Retiat, B.\ Cebere, and A.\ E.\
+Belfedhal, ``TenSEAL: A Library for Encrypted Tensor Operations Using
+Homomorphic Encryption,'' \emph{arXiv:2104.03152}, 2021.
 
 \bibitem{ref_dwork} C.\ Dwork, ``Differential Privacy,'' in
 \emph{Proc.\ ICALP}, 2006, pp.\ 1--12.
@@ -2403,118 +2050,61 @@ from Large Language Models,'' in \emph{Proc.\ USENIX Security},
 Calibration and Optimal Denoising,'' in \emph{Proc.\ ICML}, PMLR, vol.\ 80,
 2018, pp.\ 394--403.
 
-\bibitem{ref_dpsgd} M.\ Abadi et al., ``Deep Learning with Differential
-Privacy,'' in \emph{Proc.\ ACM CCS}, 2016, pp.\ 308--318.
+\bibitem{ref_vkit} S.\ M.\ Kurilenko, ``Hybrid Method for
+Privacy-Preserving Semantic Search Based on Homomorphic Encryption and
+Random Projections,'' \emph{Vestnik Komp'yuternykh i Informatsionnykh
+Tekhnologiy}, no.\ 3, 2026, pp.\ 44--49,
+doi:\ 10.14489/vkit.2026.03.pp.044-049.
+
+\bibitem{ref_alpha} S.\ Kurilenko, ``Hybrid privacy-aware semantic
+search: SVD-truncated document geometry and CKKS-encrypted query reranking
+under a restricted threat model,'' \emph{arXiv:2606.26373}, 2026.
+
+\bibitem{ref_vec2vec} R.\ Jha, C.\ Zhang, V.\ Shmatikov, and J.\ X.\
+Morris, ``Harnessing the Universal Geometry of Embeddings,''
+in \emph{Advances in Neural Information Processing Systems}, vol.\ 38,
+2025, pp.\ 45963--45987.
+
+\bibitem{ref_v2t_repro} D.\ Seputis, Y.\ Li, K.\ Langerak, and S.\
+Mihailov, ``Rethinking the Privacy of Text Embeddings: A Reproducibility
+Study of `Text Embeddings Reveal (Almost) As Much As Text','' in
+\emph{Proc.\ ACM RecSys}, 2025, pp.\ 822--831,
+doi:\ 10.1145/3705328.3748155; \emph{arXiv:2507.07700}.
+
+\bibitem{ref_steer} R.\ He et al., ``Transform Before You Query: A
+Privacy-Preserving Approach for Vector Retrieval with Embedding Space
+Alignment (STEER),'' \emph{arXiv:2507.18518}, 2025.
+
+\bibitem{ref_eguard} T.\ Liu, H.\ Yao, F.\ Lin, T.\ Wu, Z.\ Qin, and
+K.\ Ren, ``EGuard: Defending LLM Embeddings
+Against Inversion Attacks via Text Mutual Information Optimization,''
+in \emph{Proc.\ AAAI}, vol.\ 40, no.\ 42, 2026, pp.\ 35644--35652,
+doi:\ 10.1609/aaai.v40i42.40876.
+
+\bibitem{ref_entroguard} S.\ Jin et al., ``Safeguarding LLM Embeddings in
+End-Cloud Collaboration via Entropy-Driven Perturbation (EntroGuard),''
+\emph{arXiv:2503.12896}, 2025.
+
+\bibitem{ref_sparse} Y.-C.\ Tsai, H.\ Hsiao, K.-Y.\ Chen, and S.-D.\
+Lin, ``Concept-Aware Privacy Mechanisms for Defending Embedding
+Inversion Attacks,'' \emph{arXiv:2602.07090}, 2026.
+
+\bibitem{ref_nvdp} D.\ El Zein, S.\ Kumar, and J.\ Henderson,
+``Nonparametric Variational Differential Privacy via Embedding Parameter
+Clipping,'' \emph{arXiv:2603.09583}, 2026.
 
 \bibitem{ref_lyu} L.\ Lyu, X.\ He, and Y.\ Li, ``Differentially Private
 Representation for NLP: Formal Guarantee and An Empirical Study on Privacy
-and Fairness,'' in \emph{Findings of EMNLP}, 2020,
-pp.\ 2355--2365.
+and Fairness,'' in \emph{Findings of EMNLP}, 2020, pp.\ 2355--2365,
+doi:\ 10.18653/v1/2020.findings-emnlp.213.
 
-\bibitem{ref_kenthapadi} K.\ Kenthapadi, A.\ Korolova, I.\ Mironov, and
-N.\ Mishra, ``Privacy via the Johnson-Lindenstrauss Transform,''
-\emph{J.\ Privacy and Confidentiality}, vol.\ 5, no.\ 1, 2013.
-
-\bibitem{ref_liu} K.\ Liu, H.\ Kargupta, and J.\ Ryan,
-``Random Projection-Based Multiplicative Data Perturbation for Privacy
-Preserving Distributed Data Mining,'' \emph{IEEE TKDE}, vol.\ 18,
-no.\ 1, 2006, pp.\ 92--106.
-
-\bibitem{ref_ckks} J.\ H.\ Cheon, A.\ Kim, M.\ Kim, and Y.\ Song,
-``Homomorphic Encryption for Arithmetic of Approximate Numbers,'' in
-\emph{Advances in Cryptology---ASIACRYPT 2017}, LNCS 10624, pp.\ 409--437.
-
-\bibitem{ref_tenseal} A.\ Benaissa, B.\ Retiat, B.\ Cebere, and A.\ E.\
-Belfedhal, ``TenSEAL: A Library for Encrypted Tensor Operations Using
-Homomorphic Encryption,'' \emph{arXiv:2104.03152}, 2021.
-
-\bibitem{ref_ckks_bootstrap} J.\ H.\ Cheon, K.\ Han, A.\ Kim et al.,
-``Bootstrapping for Approximate Homomorphic Encryption,'' in
-\emph{Advances in Cryptology---EUROCRYPT 2018}, LNCS 10820,
-pp.\ 360--384.
-
-\bibitem{ref_he_std} M.\ Albrecht et al., ``Homomorphic Encryption
-Security Standard,'' HomomorphicEncryption.org, 2018.
-
-\bibitem{ref_lwe_estimator} M.\ R.\ Albrecht, R.\ Player, and S.\ Scott,
-``On the Concrete Hardness of Learning with Errors,'' \emph{Journal of
-Mathematical Cryptology}, vol.\ 9, no.\ 3, 2015, pp.\ 169--203
-(lattice-estimator methodology).
-
-\bibitem{ref_schonemann} P.\ H.\ Sch\"onemann, ``A Generalized Solution
-of the Orthogonal Procrustes Problem,'' \emph{Psychometrika}, vol.\ 31,
-no.\ 1, 1966, pp.\ 1--10.
+\bibitem{ref_mrl} A.\ Kusupati et al., ``Matryoshka Representation
+Learning,'' in \emph{Advances in Neural Information Processing Systems},
+vol.\ 35, 2022, pp.\ 30233--30249.
 
 \bibitem{ref_cancellable} V.\ M.\ Patel, N.\ K.\ Ratha, and R.\ Chellappa,
 ``Cancelable Biometrics: A Review,'' \emph{IEEE Signal Processing
 Magazine}, vol.\ 32, no.\ 5, 2015, pp.\ 54--65.
-
-\bibitem{ref_openfhe} A.\ Al Badawi et al., ``OpenFHE: Open-Source Fully
-Homomorphic Encryption Library,'' in \emph{Proc.\ WAHC '22},
-2022, pp.\ 53--63.
-
-\bibitem{ref_eva} R.\ Dathathri et al., ``EVA: An Encrypted Vector
-Arithmetic Language and Compiler for Efficient Homomorphic
-Computation,'' in \emph{Proc.\ ACM PLDI}, 2020, pp.\ 546--561.
-
-\bibitem{ref_chet} R.\ Dathathri et al., ``CHET: An Optimizing Compiler
-for Fully-Homomorphic Neural-Network Inferencing,'' in
-\emph{Proc.\ ACM PLDI}, 2019, pp.\ 142--156.
-
-\bibitem{ref_jung_gpu} W.\ Jung, S.\ Kim, J.\ H.\ Ahn et al.,
-``Over 100x Faster Bootstrapping in Fully Homomorphic Encryption
-through Memory-centric Optimization with GPUs,'' \emph{IACR TCHES},
-vol.\ 2021, no.\ 4, pp.\ 114--148.
-
-\bibitem{ref_hexl} F.\ Boemer et al., ``Intel HEXL: Accelerating
-Homomorphic Encryption with Intel AVX512-IFMA52,'' in
-\emph{Proc.\ WAHC '21}, 2021, pp.\ 57--62.
-
-\bibitem{ref_tiptoe} A.\ Henzinger, E.\ Dauterman, H.\ Corrigan-Gibbs,
-and N.\ Zeldovich, ``Private Web Search with Tiptoe,'' in
-\emph{Proc.\ ACM SOSP}, 2023.
-
-\bibitem{ref_sealpir} S.\ Angel, H.\ Chen, K.\ Laine, and S.\ Setty,
-``PIR with Compressed Queries and Amortized Query Processing,'' in
-\emph{Proc.\ IEEE S\&P}, 2018, pp.\ 962--979.
-
-\bibitem{ref_simplepir} A.\ Henzinger, M.\ M.\ Hong, H.\ Corrigan-Gibbs,
-S.\ Meiklejohn, and V.\ Vaikuntanathan, ``One Server for the Price of
-Two: Simple and Fast Single-Server Private Information Retrieval,'' in
-\emph{Proc.\ USENIX Security}, 2023, pp.\ 3889--3905.
-
-\bibitem{ref_onionpir} M.\ H.\ Mughees, H.\ Chen, and L.\ Ren,
-``OnionPIR: Response Efficient Single-Server PIR,'' in
-\emph{Proc.\ ACM CCS}, 2021, pp.\ 2292--2306.
-
-\bibitem{ref_halko} N.\ Halko, P.-G.\ Martinsson, and J.\ A.\ Tropp,
-``Finding Structure with Randomness: Probabilistic Algorithms for
-Constructing Approximate Matrix Decompositions,'' \emph{SIAM Review},
-vol.\ 53, no.\ 2, 2011, pp.\ 217--288.
-
-\bibitem{ref_pq} H.\ Jegou, M.\ Douze, and C.\ Schmid, ``Product
-Quantization for Nearest Neighbor Search,'' \emph{IEEE TPAMI},
-vol.\ 33, no.\ 1, 2011, pp.\ 117--128.
-
-\bibitem{ref_eckart} C.\ Eckart and G.\ Young, ``The Approximation of
-One Matrix by Another of Lower Rank,'' \emph{Psychometrika}, vol.\ 1,
-no.\ 3, 1936, pp.\ 211--218.
-
-\bibitem{ref_jl} W.\ B.\ Johnson and J.\ Lindenstrauss, ``Extensions
-of Lipschitz Mappings into a Hilbert Space,'' \emph{Contemporary
-Mathematics}, vol.\ 26, 1984, pp.\ 189--206.
-
-\bibitem{ref_bleu} K.\ Papineni et al., ``BLEU: a Method for Automatic
-Evaluation of Machine Translation,'' in \emph{Proc.\ ACL}, 2002,
-pp.\ 311--318.
-
-\bibitem{ref_rag} P.\ Lewis et al., ``Retrieval-Augmented Generation
-for Knowledge-Intensive NLP Tasks,'' in \emph{Proc.\ NeurIPS}, 2020.
-
-\bibitem{ref_beir} N.\ Thakur, N.\ Reimers, A.\ R\"uckl\'e, A.\ Srivastava,
-and I.\ Gurevych, ``BEIR: A Heterogeneous Benchmark for Zero-shot
-Evaluation of Information Retrieval Models,'' in \emph{Proc.\ NeurIPS
-Datasets and Benchmarks}, 2021.
 
 \bibitem{ref_sse} R.\ Curtmola, J.\ Garay, S.\ Kamara, and R.\ Ostrovsky,
 ``Searchable Symmetric Encryption: Improved Definitions and Efficient
@@ -2532,29 +2122,84 @@ Ristenpart, ``Leakage-Abuse Attacks Against Searchable Encryption,'' in
 ``Access Pattern Disclosure on Searchable Encryption: Ramification, Attack
 and Mitigation,'' in \emph{Proc.\ NDSS}, 2012.
 
-\bibitem{ref_v2t_repro} D.\ Seputis, Y.\ Li, K.\ Langerak, and S.\
-Mihailov, ``Rethinking the Privacy of Text Embeddings: A Reproducibility
-Study of `Text Embeddings Reveal (Almost) As Much As Text','' in
-\emph{Proc.\ ACM RecSys}, 2025. \emph{arXiv:2507.07700}.
+\bibitem{ref_sealpir} S.\ Angel, H.\ Chen, K.\ Laine, and S.\ Setty,
+``PIR with Compressed Queries and Amortized Query Processing,'' in
+\emph{Proc.\ IEEE S\&P}, 2018, pp.\ 962--979,
+doi:\ 10.1109/SP.2018.00062.
 
-\bibitem{ref_vkit} S.\ Kurilenko, ``Hybrid Method for
-Privacy-Preserving Semantic Search Based on Homomorphic Encryption and
-Random Projections,'' \emph{Vestnik Komp'yuternykh i Informatsionnykh
-Tekhnologiy}, no.\ 3, 2026, pp.\ 44--49.
-doi: 10.14489/vkit.2026.03.pp.044-049.
+\bibitem{ref_onionpir} M.\ H.\ Mughees, H.\ Chen, and L.\ Ren,
+``OnionPIR: Response Efficient Single-Server PIR,'' in
+\emph{Proc.\ ACM CCS}, 2021, pp.\ 2292--2306.
 
-\bibitem{ref_alpha} S.\ Kurilenko, ``Hybrid privacy-aware semantic
-search: SVD-truncated document geometry and CKKS-encrypted query reranking
-under a restricted threat model,'' \emph{arXiv:2606.26373}, 2026.
-doi: 10.48550/arXiv.2606.26373.
+\bibitem{ref_simplepir} A.\ Henzinger, M.\ M.\ Hong, H.\ Corrigan-Gibbs,
+S.\ Meiklejohn, and V.\ Vaikuntanathan, ``One Server for the Price of
+Two: Simple and Fast Single-Server Private Information Retrieval
+(SimplePIR),'' in \emph{Proc.\ USENIX Security}, 2023,
+pp.\ 3889--3905.
 
-\bibitem{ref_steer} R.\ He, Z.\ Fei, J.\ Li, et al., ``Transform Before
-You Query: A Privacy-Preserving Approach for Vector Retrieval with Embedding
-Space Alignment,'' \emph{arXiv:2507.18518}, 2025.
+\bibitem{ref_tiptoe} A.\ Henzinger, E.\ Dauterman, H.\ Corrigan-Gibbs,
+and N.\ Zeldovich, ``Private Web Search with Tiptoe,'' in
+\emph{Proc.\ ACM SOSP}, 2023, pp.\ 396--416,
+doi:\ 10.1145/3600006.3613134.
 
-\bibitem{ref_entroguard} S.\ Jin, X.\ Pang, Z.\ Wang, et al.,
-``Safeguarding LLM Embeddings in End-Cloud Collaboration via
-Entropy-Driven Perturbation,'' \emph{arXiv:2503.12896}, 2025.
+\bibitem{ref_openfhe} A.\ Al Badawi et al., ``OpenFHE: Open-Source Fully
+Homomorphic Encryption Library,'' in \emph{Proc.\ WAHC '22},
+2022, pp.\ 53--63.
+
+\bibitem{ref_pq} H.\ J\'egou, M.\ Douze, and C.\ Schmid, ``Product
+Quantization for Nearest Neighbor Search,'' \emph{IEEE TPAMI},
+vol.\ 33, no.\ 1, 2011, pp.\ 117--128,
+doi:\ 10.1109/TPAMI.2010.57.
+
+\bibitem{ref_he_std} M.\ Albrecht et al., ``Homomorphic Encryption
+Security Standard,'' HomomorphicEncryption.org, 2018.
+
+\bibitem{ref_lwe_estimator} M.\ R.\ Albrecht, R.\ Player, and S.\ Scott,
+``On the Concrete Hardness of Learning with Errors,'' \emph{Journal of
+Mathematical Cryptology}, vol.\ 9, no.\ 3, 2015, pp.\ 169--203.
+
+\bibitem{ref_e5} L.\ Wang, N.\ Yang, X.\ Huang, L.\ Yang,
+R.\ Majumder, and F.\ Wei, ``Multilingual E5 Text Embeddings:
+A Technical Report,'' \emph{arXiv:2402.05672}, 2024.
+
+\bibitem{ref_beir} N.\ Thakur, N.\ Reimers, A.\ R\"uckl\'e, A.\ Srivastava,
+and I.\ Gurevych, ``BEIR: A Heterogeneous Benchmark for Zero-shot
+Evaluation of Information Retrieval Models,'' in \emph{Proc.\ NeurIPS
+Datasets and Benchmarks}, 2021.
+
+\bibitem{ref_miracl} X.\ Zhang, N.\ Thakur, O.\ Ogundepo et al.,
+``MIRACL: A Multilingual Retrieval Dataset Covering 18 Diverse Languages,''
+\emph{Transactions of the Association for Computational Linguistics},
+vol.\ 11, 2023, pp.\ 1114--1131,
+doi:\ 10.1162/tacl\_a\_00595.
+
+\bibitem{ref_holm} S.\ Holm, ``A Simple Sequentially Rejective Multiple
+Test Procedure,'' \emph{Scandinavian Journal of Statistics}, vol.\ 6,
+no.\ 2, 1979, pp.\ 65--70.
+
+\bibitem{ref_gtr} J.\ Ni et al., ``Large Dual Encoders Are Generalizable
+Retrievers,'' in \emph{Proc.\ EMNLP}, 2022, pp.\ 9844--9855.
+
+\bibitem{ref_bleu} K.\ Papineni et al., ``BLEU: a Method for Automatic
+Evaluation of Machine Translation,'' in \emph{Proc.\ ACL}, 2002,
+pp.\ 311--318.
+
+\bibitem{ref_agnews} X.\ Zhang, J.\ Zhao, and Y.\ LeCun,
+``Character-level Convolutional Networks for Text Classification,''
+in \emph{Advances in Neural Information Processing Systems}, vol.\ 28, 2015.
+
+\bibitem{ref_sbert} N.\ Reimers and I.\ Gurevych, ``Sentence-BERT:
+Sentence Embeddings using Siamese BERT-Networks,'' in
+\emph{Proc.\ EMNLP}, 2019, pp.\ 3982--3992.
+
+\bibitem{ref_mpnet} K.\ Song, X.\ Tan, T.\ Qin, J.\ Lu, and T.-Y.\ Liu,
+``MPNet: Masked and Permuted Pre-training for Language Understanding,''
+in \emph{Advances in Neural Information Processing Systems}, vol.\ 33,
+2020, pp.\ 16857--16867.
+
+\bibitem{ref_schonemann} P.\ H.\ Sch\"onemann, ``A Generalized Solution
+of the Orthogonal Procrustes Problem,'' \emph{Psychometrika}, vol.\ 31,
+no.\ 1, 1966, pp.\ 1--10.
 
 \end{thebibliography}
 

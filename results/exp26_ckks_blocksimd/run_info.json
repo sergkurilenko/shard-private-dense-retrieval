@@ -4,7 +4,7 @@
   "wall_seconds": 627.4714925999288,
   "git_revision": "23455bee1acf59fa08f5f7900dc895facadcbb11",
   "python": "3.12.3 (tags/v3.12.3:f6650f9, Apr  9 2024, 14:05:25) [MSC v.1938 64 bit (AMD64)]",
-  "python_executable": "python",
+  "python_executable": "D:\\PHD\\research\\RES\\experiments\\.venv\\Scripts\\python.exe",
   "platform": "Windows-11-10.0.26200-SP0",
   "processor": "Intel64 Family 6 Model 191 Stepping 2, GenuineIntel",
   "logical_cpu_count": 16,

@@ -54,18 +54,13 @@ Exact controlled-PII recall by visible item type:
 
 - `raw_control.json`: mandatory positive-control sanity check for the official pooling path.
 - `config.json`, `runtime.json`, `corpus_metadata.json`, `embeddings_metadata.json`: exact protocol and environment.
-- `case_manifest.json`: hashes and completion counts for the omitted local
-  checkpoint files.
+- `cases/`: checkpointed JSON for every geometry/key/method.
+- `per_case.csv` / `.json`: every decoded sample and outcome metric.
 - `summary_by_run.csv` / `.json`: within-run bootstrap summaries.
 - `summary_by_cohort.csv` / `.json`: primary and PII cohorts kept separate.
 - `paired_deltas_by_cohort.csv` / `.json`: paired descriptive deltas against raw and prefix-only controls.
 - `summary_pooled.csv` / `.json`: exploratory pooled summaries; do not use them in place of the cohort panels.
-- `run_manifest.json`: deterministic sample indices and geometry metadata.
-
-The AG News corpus copy, checkpointed case JSON, decoded per-case CSV/JSON,
-and exploratory smoke directories are intentionally not redistributed. They
-contain third-party source text or decoded text and can be regenerated from
-the public script, dataset split, checkpoints, seeds, and indices above.
+- `run.log`: execution, OOM, and fallback log.
 
 ## Scope and interpretation
 

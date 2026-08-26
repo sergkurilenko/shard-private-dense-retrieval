@@ -1,6 +1,6 @@
 """Experiment 22 (review #8): stronger/learned attackers on SHARD's residual.
 
-The alignment result of exp13 used orthogonal Procrustes. A reviewer will
+The alignment result of exp13 used orthogonal Procrustes. A careful evaluator will
 ask whether the d_priv-anchor barrier is an artefact of assuming an
 orthogonal map. We therefore attack the cell-keyed residual with the
 *cores* of the modern attacks:

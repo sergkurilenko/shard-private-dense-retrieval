@@ -1,7 +1,7 @@
 {
   "created_utc": "2026-07-12T10:28:47.475401+00:00",
   "command": [
-    "python",
+    "D:\\PHD\\research\\RES\\experiments\\.venv\\Scripts\\python.exe",
     "shard\\exp23_corrected_score.py",
     "--suite",
     "all",
@@ -50,7 +50,7 @@
     "full_order_queries": 8,
     "bootstrap": 10000,
     "seed": 2026,
-    "output": "results/exp23_corrected_score",
+    "output": "D:\\PHD\\research\\RES1\\results\\exp23_corrected_score",
     "force": true
   },
   "score_conventions": {

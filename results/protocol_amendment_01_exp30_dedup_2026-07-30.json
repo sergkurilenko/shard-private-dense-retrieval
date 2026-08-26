@@ -1,0 +1,44 @@
+{
+  "amendment": 1,
+  "experiment": 30,
+  "recorded_local": "2026-07-30T11:53:00+03:00",
+  "trigger": "The first frozen full command stopped in reference selection, before model encoding, training, attack evaluation, bootstrapping, or inspection of any numerical outcome.",
+  "failure": "The fixed 40,000-row stratified AG News train sample contained duplicate normalized texts. The original script excluded protected-test overlaps but deliberately aborted on within-train duplicates.",
+  "classification": "Pre-analysis data-integrity repair; not an outcome-driven protocol change.",
+  "original_script_sha256": "476F048CA7C58AF8B599DA5E51FF8D316F6D3CB01F1B9B8C860C8A49765B9219",
+  "amended_script_sha256": "7C2EB35317B1BB4454F01124814558952DF44BCCADABDA3A3A578B6CEA3C0036",
+  "allowed_change": "Before stratified reference sampling, retain the first Arrow occurrence of each normalized-text SHA-256 hash in deterministic source order. Continue to exclude every hash shared with the protected split, retain n=40,000, and assert class counts differ by at most one.",
+  "unchanged": [
+    "protected targets",
+    "reference split and target reference count",
+    "geometries and key seeds",
+    "known-pair budgets",
+    "attack models and hyperparameters",
+    "semantic judge",
+    "metrics",
+    "bootstrap plan and seeds",
+    "interpretation rules"
+  ],
+  "regression_smoke": {
+    "command": "C:\\Users\\zerg\\anaconda3\\envs\\torchgpu\\python.exe shard\\exp30_adaptive_semantic.py --profile smoke --out results\\exp30_adaptive_semantic_smoke_dedup --exp29-cache D:\\PHD\\phd\\article5\\results\\exp29_shard_vec2text",
+    "offline_environment": {
+      "HF_HUB_OFFLINE": "1",
+      "TRANSFORMERS_OFFLINE": "1"
+    },
+    "elapsed_seconds": 26.39,
+    "cross_split_rows_removed": 7,
+    "within_train_duplicates_removed": 218,
+    "reference_unique": 1000,
+    "reference_requested": 1000,
+    "class_counts": [
+      250,
+      250,
+      250,
+      250
+    ],
+    "per_target_rows": 66,
+    "nonfinite_values": 0,
+    "target_to_top1_hash_overlaps": 0
+  },
+  "rerun_rule": "Run the original frozen full command with the amended script; do not change any other argument or select an operating point after seeing results."
+}

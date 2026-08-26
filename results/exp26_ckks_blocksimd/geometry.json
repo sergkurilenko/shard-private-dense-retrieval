@@ -1,7 +1,7 @@
 [
   {
     "encoder": "multilingual-e5-small",
-    "cache_path": "<SHARD_DATA>/multilingual-e5-small_scifact.npz",
+    "cache_path": "D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb\\multilingual-e5-small_scifact.npz",
     "cache_sha256": "19d7c216ba9bc646c2703495893d955aa0b1078f1ffd0dc2d07c783047ea23bb",
     "d": 384,
     "d_pub": 96,
@@ -17,7 +17,7 @@
   },
   {
     "encoder": "multilingual-e5-base",
-    "cache_path": "<SHARD_DATA>/multilingual-e5-base_scifact.npz",
+    "cache_path": "D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb\\multilingual-e5-base_scifact.npz",
     "cache_sha256": "00d208db105f409ce96e491bbe09eac424fa63c87e44d78d54a0a890a393a3a3",
     "d": 768,
     "d_pub": 192,

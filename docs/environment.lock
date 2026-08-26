@@ -1,26 +1,71 @@
-# Measured environments
+# Environment lock used for the revised manuscript build
 
-The current revision was finalized on 2026-07-12 under Windows 11 with an
-NVIDIA GeForce RTX 5060 (8 GB), driver 591.86, and CUDA 13.1 reported by
-nvidia-smi. The lightweight revision and plotting environment used:
+Date: 2026-07-12
+OS: Windows 11
+GPU: NVIDIA GeForce RTX 5060, 8 GB VRAM
+Driver/CUDA reported by nvidia-smi: 591.86 / CUDA 13.1
+
+Python used for local revision scripts:
+`C:\Users\zerg\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe`
+
+Observed package versions for local revision scripts:
 
 - Python 3.12.13
-- NumPy 2.3.5
-- Matplotlib 3.10.9
-- SciPy 1.17.1
+- numpy 2.3.5
+- pandas available in bundled runtime
+- matplotlib 3.10.9
+- scipy 1.17.1
 - scikit-learn 1.8.0
 
-Experiments 26–28 used Python 3.12.3, NumPy 2.4.6, SciPy 1.17.1,
-TenSEAL 0.3.16, and psutil 7.2.2. Experiment 26 ran the measured SEAL/CKKS
-path on six pinned i5-14400F P-cores; the GPU was inventoried but unused.
+Original notebook environment reported by the experiment README:
 
-Experiment 29 used the RTX 5060 with PyTorch 2.11.0+cu128,
-Transformers 5.9.0, Vec2Text 0.0.13, and the public checkpoints named in
-results/exp29_shard_vec2text/config.json. The exact machine-readable runtime
-record accompanies the result. Paths in this repository are relative or
-environment-variable based; no local workstation path is required.
+- Python 3.10-3.11
+- TenSEAL 0.3.16
+- transformers / datasets / sentence-transformers
+- faiss-cpu
+- vec2text
+- PyTorch nightly with CUDA 12.8 for RTX 5060 Blackwell support
 
-For a fresh environment, use Python 3.11 where possible because TenSEAL
-0.3.16 publishes compatible wheels for that interpreter. The base dependency
-set is in requirements.txt; the GPU inversion stack is documented separately
-in docs/requirements_rtx4090.txt.
+The adaptive inversion stress test has separate dependency files:
+`notebooks/requirements_rtx4090.txt` for the memory-capped RTX 4090 profile
+and `notebooks/requirements_a100.txt` for the retained larger profile. A
+root-level copies, `heavy_adaptive_inversion_rtx4090.py` and
+`requirements_rtx4090.txt`, plus `setup_rtx4090_env.sh` are included for
+standalone remote directories such as `~/train2`. The RTX 4090 files pin
+Python 3.12 Linux directly to the PyTorch 2.6.0 CUDA 12.4 wheel so that
+driver 550.x hosts do not accidentally install CUDA 13 wheels from PyPI.
+
+Maximal-audit Experiments 26--28 use the pinned Python environment described
+below; invoke it as `python` after activating that environment.
+
+- Python 3.12.3
+- NumPy 2.4.6
+- SciPy 1.17.1
+- TenSEAL 0.3.16 (Experiment 26 only)
+- psutil 7.2.2 (Experiment 26 only)
+- PyTorch 2.11.0+cu128 is installed but not used by CKKS
+
+Experiment 26 pins logical processors `[0,2,4,6,8,10]`, one hardware thread
+per i5-14400F P-core. TenSEAL/SEAL executes the measured CKKS path on the CPU;
+the RTX 5060 is inventoried but unused. Experiments 27--28 record their own
+run metadata and do not use GPU kernels for the reported calculations.
+
+Experiment 29 has a separate machine-readable environment record in
+`results/exp29_shard_vec2text/`. It uses the RTX 5060, PyTorch 2.11.0+cu128,
+Transformers 5.9.0, Vec2Text 0.0.13 and the named cached official checkpoints.
+
+Experiment 30 has a separate machine-readable provenance
+record in `results/exp30_adaptive_semantic/`:
+
+- Python 3.11.15;
+- PyTorch 2.10.0+cu128 on the RTX 5060;
+- NumPy 2.4.3;
+- scikit-learn 1.8.0;
+- sentence-transformers 5.4.1;
+- Transformers 4.57.6;
+- Datasets 4.8.5;
+- faiss-cpu 1.13.2.
+
+Experiments 31--32 ran in the existing experiment venv above. Their exact
+script/input hashes, grids, seeds and runtime records are stored under
+`results/exp31_design_ablation/` and `results/exp32_noninferiority/`.

@@ -1,0 +1,8 @@
+{
+  "completed_utc": "2026-07-30T08:49:10.734789+00:00",
+  "elapsed_seconds": 96.22304129996337,
+  "hypotheses": 40,
+  "holm_rejections_noninferior": 23,
+  "per_query_arrays": 120,
+  "smoke": false
+}

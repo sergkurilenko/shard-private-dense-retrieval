@@ -1,0 +1,807 @@
+{
+  "counts": {
+    "adaptive_cv_cell_decisions": {
+      "m16": {
+        "ols": 17,
+        "prior_null_ols": 10,
+        "prior_ridge": 0
+      },
+      "m32": {
+        "ols": 19,
+        "prior_null_ols": 8,
+        "prior_ridge": 0
+      },
+      "m64": {
+        "ols": 18,
+        "prior_null_ols": 9,
+        "prior_ridge": 0
+      },
+      "m8": {
+        "ols": 20,
+        "prior_null_ols": 7,
+        "prior_ridge": 0
+      }
+    },
+    "cross_geometry_repeated_target_observations": 17,
+    "eligible_cells": 27,
+    "eligible_cells_by_geometry": {
+      "p192_c16_cs17": 13,
+      "p384_c32_cs29": 14
+    },
+    "geometries": 2,
+    "method_names": [
+      "adaptive_cv_m16",
+      "adaptive_cv_m32",
+      "adaptive_cv_m64",
+      "adaptive_cv_m8",
+      "ols_m16",
+      "ols_m32",
+      "ols_m64",
+      "ols_m8",
+      "oracle_residual",
+      "prefix_only",
+      "prior_null_ols_m16",
+      "prior_null_ols_m32",
+      "prior_null_ols_m64",
+      "prior_null_ols_m8",
+      "raw",
+      "universal_prior",
+      "unknown_key"
+    ],
+    "methods": 17,
+    "paired_delta_rows": 32,
+    "per_target_rows": 3672,
+    "protected_ag_news_rows": 2400,
+    "protected_ag_news_unique_hashes": 2400,
+    "reference_class_counts": {
+      "0": 10000,
+      "1": 10000,
+      "2": 10000,
+      "3": 10000
+    },
+    "reference_protected_exact_hash_overlap": 0,
+    "reference_rows": 40000,
+    "reference_unique_hashes": 40000,
+    "rows_per_method": {
+      "adaptive_cv_m16": 216,
+      "adaptive_cv_m32": 216,
+      "adaptive_cv_m64": 216,
+      "adaptive_cv_m8": 216,
+      "ols_m16": 216,
+      "ols_m32": 216,
+      "ols_m64": 216,
+      "ols_m8": 216,
+      "oracle_residual": 216,
+      "prefix_only": 216,
+      "prior_null_ols_m16": 216,
+      "prior_null_ols_m32": 216,
+      "prior_null_ols_m64": 216,
+      "prior_null_ols_m8": 216,
+      "raw": 216,
+      "universal_prior": 216,
+      "unknown_key": 216
+    },
+    "summary_rows": 51,
+    "target_observations": 216,
+    "target_observations_by_geometry": {
+      "p192_c16_cs17": 104,
+      "p384_c32_cs29": 112
+    },
+    "target_top1_exact_hash_overlap_rows": 0,
+    "train_rows_removed_cross_split": 7,
+    "train_rows_removed_within_train_dedup": 218,
+    "unique_target_documents": 199
+  },
+  "experiment": "exp30_adaptive_semantic",
+  "integrity": {
+    "all_checks_passed": true,
+    "checks": {
+      "csv_json_row_counts_match": true,
+      "embedding_arrays_have_expected_shapes_and_are_finite": true,
+      "exp29_corpus_hash_matches_provenance": true,
+      "exp30_source_hash_matches_provenance": true,
+      "one_row_per_method_target": true,
+      "paired_metrics_all_finite_and_point_inside_ci": true,
+      "per_target_metrics_all_finite": true,
+      "raw_and_oracle_unit_cosines_within_float32_tolerance": true,
+      "reference_classes_exactly_balanced": true,
+      "reference_hashes_unique": true,
+      "reference_protected_hash_overlap_is_zero": true,
+      "required_outputs_nonempty": true,
+      "runtime_completed": true,
+      "summary_metrics_all_finite_and_point_inside_ci": true,
+      "target_top1_exact_hash_overlap_is_zero": true
+    },
+    "csv_json_row_counts": {
+      "paired_deltas": {
+        "csv": 32,
+        "json": 32
+      },
+      "per_target": {
+        "csv": 3672,
+        "json": 3672
+      },
+      "summary": {
+        "csv": 51,
+        "json": 51
+      }
+    },
+    "embedding_arrays": {
+      "protected_ag_all_mpnet": {
+        "embeddings": {
+          "all_finite": true,
+          "dtype": "float32",
+          "shape": [
+            2400,
+            768
+          ]
+        },
+        "indices": {
+          "all_finite": true,
+          "dtype": "int64",
+          "shape": [
+            2400
+          ]
+        }
+      },
+      "reference_all_mpnet": {
+        "all_finite": true,
+        "dtype": "float32",
+        "shape": [
+          40000,
+          768
+        ]
+      },
+      "reference_gtr_base": {
+        "all_finite": true,
+        "dtype": "float32",
+        "shape": [
+          40000,
+          768
+        ]
+      }
+    },
+    "gtr_exp29_compatibility": {
+      "mean_cosine": 0.9993258714675903,
+      "minimum_cosine": 0.9968135356903076
+    },
+    "raw_oracle_max_absolute_deviation_from_unit_cosine": {
+      "oracle_residual": {
+        "geometry_cosine": 2.1495143687211282e-07,
+        "residual_cosine": 2.1428017493718698e-07
+      },
+      "raw": {
+        "geometry_cosine": 2.1025937946284046e-07,
+        "residual_cosine": 2.1428017493718698e-07
+      }
+    },
+    "source_sha256": {
+      "aggregate_inputs": {
+        "config.json": "bba561ff2a5f91fa31ee92ca1ecd8a74750d7255836dd09d8431e0697fc24e1b",
+        "geometry_diagnostics.json": "11c6910c5b2cb67d1130d2d1e11d95ae98f780c1fb286277b6fc32f78ff2c0e6",
+        "paired_deltas.csv": "d35b0a0ccdc8ac991f2633557326b3e8b579eef115b481f3584765cf6fc8c657",
+        "per_target.csv": "0a93dcb8f71b8f3f171e723614d02314763c8c768ae7bb6b0e2a574d6d7182fc",
+        "provenance.json": "7b2307fa563ebe2166289c522473bac5169bf8c7fb18cde72af8734a4194d9eb",
+        "reference_manifest.csv": "87787ce99d44cc5fe854316bf052384188029bc19caaa0f3a6ae71a801d5cffd",
+        "runtime.json": "32a9670f4f3b57a08aaf5d0327ff15e2b79891abebe6fdaf74c81451da250cce",
+        "summary.csv": "c20f7dcdd4b0469772daaf9419cbb22afe9a0c6d58de32f26a6e7142e24eff58"
+      },
+      "exp29_corpus_actual": "ceda36853089032f6e77af4d0aebaf548f2a9fb6ca645b985558a236746836e7",
+      "exp30_script_actual": "7c2eb35317b1bb4454f01124814558952df44bccadabda3a3a578b6cea3c0036",
+      "exp30_script_recorded": "7c2eb35317b1bb4454f01124814558952df44bccadabda3a3a578b6cea3c0036",
+      "figure_script": "1447f9e8b482ef748ed6926cc5c7ce16d53633ab95dfbef22954f35451564a74"
+    }
+  },
+  "interval_note": "Descriptive 95% hierarchical cell-then-target bootstrap intervals; no hypothesis test or universal claim.",
+  "pooled_equal_geometry": {
+    "adaptive_cv_m16": {
+      "interval": "descriptive 95% hierarchical cell-then-target bootstrap",
+      "known_pairs": 16,
+      "metrics": {
+        "geometry_cosine": {
+          "ci_high": 0.9651956654325858,
+          "ci_low": 0.9589803841878223,
+          "mean": 0.9623823047830955
+        },
+        "judge_best_topk_cosine": {
+          "ci_high": 0.7182228947165781,
+          "ci_low": 0.6590737322675432,
+          "mean": 0.689849824378533
+        },
+        "judge_top1_cosine": {
+          "ci_high": 0.6862622446801441,
+          "ci_low": 0.6162064539825103,
+          "mean": 0.650901562902708
+        },
+        "residual_cosine": {
+          "ci_high": 0.3284046283301972,
+          "ci_low": 0.28674480473049907,
+          "mean": 0.30738193173321254
+        },
+        "top1_label_accuracy": {
+          "ci_high": 0.8214371565934065,
+          "ci_low": 0.667917239010989,
+          "mean": 0.7472527472527473
+        }
+      },
+      "n_cells": 27,
+      "n_rows": 216
+    },
+    "adaptive_cv_m32": {
+      "interval": "descriptive 95% hierarchical cell-then-target bootstrap",
+      "known_pairs": 32,
+      "metrics": {
+        "geometry_cosine": {
+          "ci_high": 0.96773836994946,
+          "ci_low": 0.9619120076405033,
+          "mean": 0.9650088904381093
+        },
+        "judge_best_topk_cosine": {
+          "ci_high": 0.720545571121377,
+          "ci_low": 0.6599266053929639,
+          "mean": 0.6903036363770838
+        },
+        "judge_top1_cosine": {
+          "ci_high": 0.6835608181281393,
+          "ci_low": 0.6152704127347813,
+          "mean": 0.6497390714504725
+        },
+        "residual_cosine": {
+          "ci_high": 0.4127826449139634,
+          "ci_low": 0.3811650749679392,
+          "mean": 0.39581605501578176
+        },
+        "top1_label_accuracy": {
+          "ci_high": 0.8217977335164833,
+          "ci_low": 0.6641311813186813,
+          "mean": 0.7472527472527473
+        }
+      },
+      "n_cells": 27,
+      "n_rows": 216
+    },
+    "adaptive_cv_m64": {
+      "interval": "descriptive 95% hierarchical cell-then-target bootstrap",
+      "known_pairs": 64,
+      "metrics": {
+        "geometry_cosine": {
+          "ci_high": 0.9723426762556635,
+          "ci_low": 0.9669840706180535,
+          "mean": 0.9699030925783658
+        },
+        "judge_best_topk_cosine": {
+          "ci_high": 0.7184412042559176,
+          "ci_low": 0.6598389990620089,
+          "mean": 0.6904910022884116
+        },
+        "judge_top1_cosine": {
+          "ci_high": 0.683213717133385,
+          "ci_low": 0.6149142452785592,
+          "mean": 0.6486267297129547
+        },
+        "residual_cosine": {
+          "ci_high": 0.5420510886987977,
+          "ci_low": 0.5180445488772194,
+          "mean": 0.5287471849833552
+        },
+        "top1_label_accuracy": {
+          "ci_high": 0.824527815934066,
+          "ci_low": 0.6665436126373626,
+          "mean": 0.7472527472527473
+        }
+      },
+      "n_cells": 27,
+      "n_rows": 216
+    },
+    "adaptive_cv_m8": {
+      "interval": "descriptive 95% hierarchical cell-then-target bootstrap",
+      "known_pairs": 8,
+      "metrics": {
+        "geometry_cosine": {
+          "ci_high": 0.9637770481031556,
+          "ci_low": 0.9573372486763941,
+          "mean": 0.9608371657455153
+        },
+        "judge_best_topk_cosine": {
+          "ci_high": 0.7189670931926551,
+          "ci_low": 0.6608389234088443,
+          "mean": 0.6901611784104627
+        },
+        "judge_top1_cosine": {
+          "ci_high": 0.6828414353444803,
+          "ci_low": 0.6149180949036196,
+          "mean": 0.6495632996455163
+        },
+        "residual_cosine": {
+          "ci_high": 0.2538446969036935,
+          "ci_low": 0.19863752950465505,
+          "mean": 0.22506371766760347
+        },
+        "top1_label_accuracy": {
+          "ci_high": 0.8210851648351649,
+          "ci_low": 0.6692908653846154,
+          "mean": 0.7472527472527473
+        }
+      },
+      "n_cells": 27,
+      "n_rows": 216
+    },
+    "ols_m16": {
+      "interval": "descriptive 95% hierarchical cell-then-target bootstrap",
+      "known_pairs": 16,
+      "metrics": {
+        "geometry_cosine": {
+          "ci_high": 0.9644068405973683,
+          "ci_low": 0.9586293015964179,
+          "mean": 0.9618304194662726
+        },
+        "judge_best_topk_cosine": {
+          "ci_high": 0.7196740300650453,
+          "ci_low": 0.6609513566844616,
+          "mean": 0.6905342190946033
+        },
+        "judge_top1_cosine": {
+          "ci_high": 0.682004607876425,
+          "ci_low": 0.6127217837152645,
+          "mean": 0.6480706491824854
+        },
+        "residual_cosine": {
+          "ci_high": 0.27513490885381303,
+          "ci_low": 0.2574968041270018,
+          "mean": 0.2658596748805485
+        },
+        "top1_label_accuracy": {
+          "ci_high": 0.8059838598901098,
+          "ci_low": 0.644222184065934,
+          "mean": 0.728021978021978
+        }
+      },
+      "n_cells": 27,
+      "n_rows": 216
+    },
+    "ols_m32": {
+      "interval": "descriptive 95% hierarchical cell-then-target bootstrap",
+      "known_pairs": 32,
+      "metrics": {
+        "geometry_cosine": {
+          "ci_high": 0.9670673748426677,
+          "ci_low": 0.9617287568558794,
+          "mean": 0.9646184815566334
+        },
+        "judge_best_topk_cosine": {
+          "ci_high": 0.7206297132521765,
+          "ci_low": 0.6616566626695343,
+          "mean": 0.6905342185214818
+        },
+        "judge_top1_cosine": {
+          "ci_high": 0.681387067608571,
+          "ci_low": 0.6141246160423219,
+          "mean": 0.6484740243324048
+        },
+        "residual_cosine": {
+          "ci_high": 0.38234686281127406,
+          "ci_low": 0.3655106539052158,
+          "mean": 0.3740735549530688
+        },
+        "top1_label_accuracy": {
+          "ci_high": 0.8138822115384615,
+          "ci_low": 0.6596754807692308,
+          "mean": 0.7376373626373627
+        }
+      },
+      "n_cells": 27,
+      "n_rows": 216
+    },
+    "ols_m64": {
+      "interval": "descriptive 95% hierarchical cell-then-target bootstrap",
+      "known_pairs": 64,
+      "metrics": {
+        "geometry_cosine": {
+          "ci_high": 0.9721285446928072,
+          "ci_low": 0.9674022723808133,
+          "mean": 0.9699352960672696
+        },
+        "judge_best_topk_cosine": {
+          "ci_high": 0.7203404703205654,
+          "ci_low": 0.6596010204309926,
+          "mean": 0.6905342185214818
+        },
+        "judge_top1_cosine": {
+          "ci_high": 0.6827907729333594,
+          "ci_low": 0.6150308126386685,
+          "mean": 0.6482413584612065
+        },
+        "residual_cosine": {
+          "ci_high": 0.5281738875776759,
+          "ci_low": 0.5122030245647761,
+          "mean": 0.5199052761297233
+        },
+        "top1_label_accuracy": {
+          "ci_high": 0.8149210164835163,
+          "ci_low": 0.6637877747252747,
+          "mean": 0.742445054945055
+        }
+      },
+      "n_cells": 27,
+      "n_rows": 216
+    },
+    "ols_m8": {
+      "interval": "descriptive 95% hierarchical cell-then-target bootstrap",
+      "known_pairs": 8,
+      "metrics": {
+        "geometry_cosine": {
+          "ci_high": 0.9630426339963248,
+          "ci_low": 0.9571028942729234,
+          "mean": 0.9603646952615419
+        },
+        "judge_best_topk_cosine": {
+          "ci_high": 0.7191893973804826,
+          "ci_low": 0.6605539434287534,
+          "mean": 0.6905087934151948
+        },
+        "judge_top1_cosine": {
+          "ci_high": 0.6838814815645782,
+          "ci_low": 0.6135939749896752,
+          "mean": 0.6488437661287058
+        },
+        "residual_cosine": {
+          "ci_high": 0.19730522653033847,
+          "ci_low": 0.1806080697572268,
+          "mean": 0.18869338926985024
+        },
+        "top1_label_accuracy": {
+          "ci_high": 0.8028932005494506,
+          "ci_low": 0.6483516483516484,
+          "mean": 0.728021978021978
+        }
+      },
+      "n_cells": 27,
+      "n_rows": 216
+    },
+    "oracle_residual": {
+      "interval": "descriptive 95% hierarchical cell-then-target bootstrap",
+      "known_pairs": 0,
+      "metrics": {
+        "geometry_cosine": {
+          "ci_high": 1.0000000352021279,
+          "ci_low": 1.0000000088019116,
+          "mean": 1.0000000218120744
+        },
+        "judge_best_topk_cosine": {
+          "ci_high": 0.7215934618872559,
+          "ci_low": 0.6624059975387754,
+          "mean": 0.6913726284772486
+        },
+        "judge_top1_cosine": {
+          "ci_high": 0.6856059492297041,
+          "ci_low": 0.6164921578449699,
+          "mean": 0.6504627493629744
+        },
+        "residual_cosine": {
+          "ci_high": 1.0000000142188346,
+          "ci_low": 0.999999985662542,
+          "mean": 0.9999999997820814
+        },
+        "top1_label_accuracy": {
+          "ci_high": 0.8145690247252747,
+          "ci_low": 0.6545329670329669,
+          "mean": 0.7372939560439561
+        }
+      },
+      "n_cells": 27,
+      "n_rows": 216
+    },
+    "prefix_only": {
+      "interval": "descriptive 95% hierarchical cell-then-target bootstrap",
+      "known_pairs": 0,
+      "metrics": {
+        "geometry_cosine": {
+          "ci_high": 0.9616154068105296,
+          "ci_low": 0.9554105183879578,
+          "mean": 0.9587896641889768
+        },
+        "judge_best_topk_cosine": {
+          "ci_high": 0.7202440289353214,
+          "ci_low": 0.6600141232388074,
+          "mean": 0.6905087934151948
+        },
+        "judge_top1_cosine": {
+          "ci_high": 0.6834404641341489,
+          "ci_low": 0.6166270083466361,
+          "mean": 0.6493197403090831
+        },
+        "residual_cosine": {
+          "ci_high": 0.0,
+          "ci_low": 0.0,
+          "mean": 0.0
+        },
+        "top1_label_accuracy": {
+          "ci_high": 0.8114697802197802,
+          "ci_low": 0.6641311813186813,
+          "mean": 0.7376373626373627
+        }
+      },
+      "n_cells": 27,
+      "n_rows": 216
+    },
+    "prior_null_ols_m16": {
+      "interval": "descriptive 95% hierarchical cell-then-target bootstrap",
+      "known_pairs": 16,
+      "metrics": {
+        "geometry_cosine": {
+          "ci_high": 0.9642471252456278,
+          "ci_low": 0.9580359017265309,
+          "mean": 0.9613885990842813
+        },
+        "judge_best_topk_cosine": {
+          "ci_high": 0.7190330839273263,
+          "ci_low": 0.6605921406414011,
+          "mean": 0.6898498246650938
+        },
+        "judge_top1_cosine": {
+          "ci_high": 0.683575665511595,
+          "ci_low": 0.6148780559439079,
+          "mean": 0.6510355819405599
+        },
+        "residual_cosine": {
+          "ci_high": 0.32705966431026523,
+          "ci_low": 0.2879029970292649,
+          "mean": 0.30780904720745245
+        },
+        "top1_label_accuracy": {
+          "ci_high": 0.8217805631868131,
+          "ci_low": 0.669634271978022,
+          "mean": 0.7472527472527473
+        }
+      },
+      "n_cells": 27,
+      "n_rows": 216
+    },
+    "prior_null_ols_m32": {
+      "interval": "descriptive 95% hierarchical cell-then-target bootstrap",
+      "known_pairs": 32,
+      "metrics": {
+        "geometry_cosine": {
+          "ci_high": 0.967019238142957,
+          "ci_low": 0.9608744144903464,
+          "mean": 0.96416497530048
+        },
+        "judge_best_topk_cosine": {
+          "ci_high": 0.7195767186756071,
+          "ci_low": 0.6613509454529036,
+          "mean": 0.6899922826317149
+        },
+        "judge_top1_cosine": {
+          "ci_high": 0.6841331899749463,
+          "ci_low": 0.6145623031211761,
+          "mean": 0.6501510752324056
+        },
+        "residual_cosine": {
+          "ci_high": 0.39916463844931555,
+          "ci_low": 0.36570331491188,
+          "mean": 0.38209948444732217
+        },
+        "top1_label_accuracy": {
+          "ci_high": 0.8252146291208791,
+          "ci_low": 0.6665521978021978,
+          "mean": 0.7472527472527473
+        }
+      },
+      "n_cells": 27,
+      "n_rows": 216
+    },
+    "prior_null_ols_m64": {
+      "interval": "descriptive 95% hierarchical cell-then-target bootstrap",
+      "known_pairs": 64,
+      "metrics": {
+        "geometry_cosine": {
+          "ci_high": 0.9717008572189483,
+          "ci_low": 0.9662008830342455,
+          "mean": 0.9692059506797817
+        },
+        "judge_best_topk_cosine": {
+          "ci_high": 0.7174000601064169,
+          "ci_low": 0.6604397775930261,
+          "mean": 0.6905434176960326
+        },
+        "judge_top1_cosine": {
+          "ci_high": 0.6857576403037674,
+          "ci_low": 0.6149311343186207,
+          "mean": 0.6503532086243178
+        },
+        "residual_cosine": {
+          "ci_high": 0.5197368017269234,
+          "ci_low": 0.4887789735960476,
+          "mean": 0.5040962044680167
+        },
+        "top1_label_accuracy": {
+          "ci_high": 0.8207589285714284,
+          "ci_low": 0.6658482142857143,
+          "mean": 0.7472527472527473
+        }
+      },
+      "n_cells": 27,
+      "n_rows": 216
+    },
+    "prior_null_ols_m8": {
+      "interval": "descriptive 95% hierarchical cell-then-target bootstrap",
+      "known_pairs": 8,
+      "metrics": {
+        "geometry_cosine": {
+          "ci_high": 0.963067779761472,
+          "ci_low": 0.9560628084462572,
+          "mean": 0.9600018130585335
+        },
+        "judge_best_topk_cosine": {
+          "ci_high": 0.7191813121861932,
+          "ci_low": 0.6603938722154024,
+          "mean": 0.6899922832048365
+        },
+        "judge_top1_cosine": {
+          "ci_high": 0.683915965837186,
+          "ci_low": 0.6156484947113863,
+          "mean": 0.6504861691066033
+        },
+        "residual_cosine": {
+          "ci_high": 0.2905457211709267,
+          "ci_low": 0.2463859440731777,
+          "mean": 0.2683285907392753
+        },
+        "top1_label_accuracy": {
+          "ci_high": 0.8200635302197802,
+          "ci_low": 0.6620793269230769,
+          "mean": 0.7472527472527473
+        }
+      },
+      "n_cells": 27,
+      "n_rows": 216
+    },
+    "raw": {
+      "interval": "descriptive 95% hierarchical cell-then-target bootstrap",
+      "known_pairs": 0,
+      "metrics": {
+        "geometry_cosine": {
+          "ci_high": 1.0000000394251651,
+          "ci_low": 1.000000012766832,
+          "mean": 1.000000026344677
+        },
+        "judge_best_topk_cosine": {
+          "ci_high": 0.7199566077208146,
+          "ci_low": 0.6629658111445298,
+          "mean": 0.6913726284772486
+        },
+        "judge_top1_cosine": {
+          "ci_high": 0.6844037348165299,
+          "ci_low": 0.6143131325242702,
+          "mean": 0.6504627493629744
+        },
+        "residual_cosine": {
+          "ci_high": 1.0000000139242167,
+          "ci_low": 0.9999999854902709,
+          "mean": 0.9999999997820814
+        },
+        "top1_label_accuracy": {
+          "ci_high": 0.807348901098901,
+          "ci_low": 0.6555460164835165,
+          "mean": 0.7372939560439561
+        }
+      },
+      "n_cells": 27,
+      "n_rows": 216
+    },
+    "universal_prior": {
+      "interval": "descriptive 95% hierarchical cell-then-target bootstrap",
+      "known_pairs": 0,
+      "metrics": {
+        "geometry_cosine": {
+          "ci_high": 0.9616839606918528,
+          "ci_low": 0.9545645331684504,
+          "mean": 0.9585094194412247
+        },
+        "judge_best_topk_cosine": {
+          "ci_high": 0.720796083766138,
+          "ci_low": 0.659631621194901,
+          "mean": 0.6899668569523063
+        },
+        "judge_top1_cosine": {
+          "ci_high": 0.6831881451771011,
+          "ci_low": 0.6170391533116983,
+          "mean": 0.6505288878701382
+        },
+        "residual_cosine": {
+          "ci_high": 0.24502485755458905,
+          "ci_low": 0.1980552194685192,
+          "mean": 0.22080300750810633
+        },
+        "top1_label_accuracy": {
+          "ci_high": 0.820054945054945,
+          "ci_low": 0.667917239010989,
+          "mean": 0.742445054945055
+        }
+      },
+      "n_cells": 27,
+      "n_rows": 216
+    },
+    "unknown_key": {
+      "interval": "descriptive 95% hierarchical cell-then-target bootstrap",
+      "known_pairs": 0,
+      "metrics": {
+        "geometry_cosine": {
+          "ci_high": 0.92566069062139,
+          "ci_low": 0.9148948139663247,
+          "mean": 0.9207392394534385
+        },
+        "judge_best_topk_cosine": {
+          "ci_high": 0.7223197174834209,
+          "ci_low": 0.6634719979368499,
+          "mean": 0.6907639839676218
+        },
+        "judge_top1_cosine": {
+          "ci_high": 0.6860322302519498,
+          "ci_low": 0.6154091078158631,
+          "mean": 0.6503678268067293
+        },
+        "residual_cosine": {
+          "ci_high": 0.01039155933058619,
+          "ci_low": -0.007071142550866248,
+          "mean": 0.0017690189810066583
+        },
+        "top1_label_accuracy": {
+          "ci_high": 0.8097699175824175,
+          "ci_low": 0.6572716346153846,
+          "mean": 0.7376373626373627
+        }
+      },
+      "n_cells": 27,
+      "n_rows": 216
+    }
+  },
+  "protocol": {
+    "bootstrap_reps": 2000,
+    "disjointness_rule": "Official AG News train versus test split, followed by exclusion of every exact normalized-text SHA-256 cross-split overlap and deterministic retention of the first within-train hash occurrence before balanced stratified sampling.",
+    "geometries": [
+      {
+        "cell_seed": 17,
+        "cells": 16,
+        "d_pub": 192,
+        "key_seed": 101
+      },
+      {
+        "cell_seed": 29,
+        "cells": 32,
+        "d_pub": 384,
+        "key_seed": 107
+      }
+    ],
+    "known_pairs": [
+      8,
+      16,
+      32,
+      64
+    ],
+    "profile": "full",
+    "reference_rows_requested": 40000,
+    "targets_per_eligible_cell": 8,
+    "threat_model_grant": "Attacker knows exact full PCA basis and mean and is granted the native public prefix, modelling prior recovery of the one global prefix key. Only cell-local residual keys remain unknown."
+  },
+  "runtime": {
+    "elapsed_seconds": 667.2106444835663,
+    "finished_local": "2026-07-30 12:03:42 +0300",
+    "gpu_end": {
+      "available": true,
+      "compute_capability": [
+        12,
+        0
+      ],
+      "free_bytes": 7199522816,
+      "free_gib": 6.705078125,
+      "name": "NVIDIA GeForce RTX 5060",
+      "total_bytes": 8546484224,
+      "total_gib": 7.95953369140625
+    },
+    "status": "completed"
+  },
+  "schema_version": 1,
+  "scope": "pooled_equal_geometry",
+  "status": "completed_and_validated"
+}

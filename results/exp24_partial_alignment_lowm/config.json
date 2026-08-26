@@ -712,7 +712,7 @@
   "platform": "Windows-11-10.0.26200-SP0",
   "numpy": "2.4.6",
   "command": [
-    "python",
+    "D:\\PHD\\research\\RES\\experiments\\.venv\\Scripts\\python.exe",
     "shard\\exp24_partial_alignment.py",
     "--gallery-size",
     "10000",

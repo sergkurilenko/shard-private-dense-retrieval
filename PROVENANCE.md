@@ -10,3 +10,9 @@ the Git history does not contain the implementation or experimental artifacts
 of the separate hybrid privacy-aware semantic-search article. The historical
 repository remains archived and read-only as a migration index, preserving
 the original branches and commit identifiers.
+
+The submission-aligned snapshot was synchronized on 26 August 2026 from the
+curated SHARD artifact. It adds Experiments 30--32, the revised JISA and
+canonical manuscripts, and the corresponding frozen outputs while excluding
+editorial correspondence, temporary builds, raw third-party corpora, and large
+embedding caches.

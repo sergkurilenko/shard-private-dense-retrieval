@@ -1,7 +1,11 @@
 # SHARD convenience targets. Override the interpreter with `make PY=python3`.
 PY ?= python
+EXP29_CACHE ?= results/exp29_shard_vec2text
+BEIR_CACHE ?= results/exp17_outputs/emb
+MIRACL_CACHE ?= results/exp17b_outputs/emb
+DATA_ROOT ?= $(SHARD_DATA)
 
-.PHONY: help smoke test figures audit shard systems privacy inversion maximal legacy paper jisa bundle clean
+.PHONY: help smoke test figures audit shard systems privacy inversion adaptive design noninferiority extended maximal legacy baseline paper jisa clean
 
 help:
 	@echo "make smoke     - synthetic correctness tests (no embeddings needed)"
@@ -10,12 +14,16 @@ help:
 	@echo "make systems   - run measured TenSEAL CKKS/block-SIMD experiment 26"
 	@echo "make privacy   - run formal-DP and release-churn experiments 27--28"
 	@echo "make inversion - run GPU Vec2Text outcome experiment 29"
-	@echo "make maximal   - run experiments 23--29 and regenerate figures"
+	@echo "make adaptive  - run adaptive/disjoint-reference experiment 30"
+	@echo "make design    - run prefix/partition ablation experiment 31"
+	@echo "make noninferiority - run paired utility experiment 32"
+	@echo "make extended  - run additional experiments 30--32"
+	@echo "make maximal   - run experiments 23--32 and regenerate figures"
 	@echo "make shard     - alias for make audit"
 	@echo "make legacy    - run superseded SHARD experiments 12--22 for provenance"
+	@echo "make baseline  - run the lightweight baseline runs (needs SHARD_DATA)"
 	@echo "make paper     - build paper/paper_en.pdf"
 	@echo "make jisa      - synchronize and build the Elsevier review source"
-	@echo "make bundle    - create clean arXiv and JISA source archives under dist/"
 	@echo "make clean     - remove __pycache__ and LaTeX aux files"
 
 smoke test:
@@ -24,6 +32,8 @@ smoke test:
 figures:
 	$(PY) shard/make_fig_corrected_audit.py
 	$(PY) shard/make_fig_maximal_program.py
+	$(PY) shard/make_fig_exp30_adaptive.py
+	$(PY) shard/make_fig_experiments.py
 
 audit shard:
 	$(PY) shard/exp23_corrected_score.py
@@ -40,7 +50,20 @@ privacy:
 inversion:
 	$(PY) shard/exp29_shard_vec2text.py
 
-maximal: audit systems privacy inversion figures
+adaptive:
+	$(PY) shard/exp30_adaptive_semantic.py --profile full --exp29-cache "$(EXP29_CACHE)"
+
+design:
+	$(PY) shard/exp31_design_ablation.py --data-root "$(DATA_ROOT)" --hash-inputs --force
+
+noninferiority:
+	$(PY) shard/exp32_noninferiority.py --beir-cache "$(BEIR_CACHE)" \
+	    --miracl-cache "$(MIRACL_CACHE)" --candidate-counts 200,400 \
+	    --bootstrap 10000 --hash-inputs --force
+
+extended: adaptive design noninferiority figures
+
+maximal: audit systems privacy inversion extended
 
 legacy:
 	cd shard && for e in exp12_shard_utility exp13_shard_alignment exp14_shard_leakage \
@@ -48,19 +71,22 @@ legacy:
 	    exp20_shard_microkey exp21_shard_vs_dp exp22_shard_learned_attack; do \
 	  echo "== $$e ==" && $(PY) $$e.py || exit 1; done
 
+baseline:
+	cd baseline && for e in exp07_alignment_pq_leakage exp08_tradeoff_noise_sweep \
+	    exp09_reference_corpus_attack exp10_denoiser_significance exp11_beir_denoiser; do \
+	  echo "== $$e ==" && $(PY) $$e.py || exit 1; done
+
 paper:
-	cd paper && pdflatex -interaction=nonstopmode -halt-on-error paper_en.tex && \
-	            pdflatex -interaction=nonstopmode -halt-on-error paper_en.tex
+	cd paper && pdflatex -interaction=nonstopmode paper_en.tex && \
+	            pdflatex -interaction=nonstopmode paper_en.tex && \
+	            pdflatex -interaction=nonstopmode paper_en.tex
 
 jisa:
 	cd jisa && $(PY) sync_from_canonical.py && \
-	            pdflatex -interaction=nonstopmode -halt-on-error paper_jisa.tex && \
-	            pdflatex -interaction=nonstopmode -halt-on-error paper_jisa.tex
-
-bundle: paper jisa
-	$(PY) shard/build_release_bundles.py
+	            pdflatex -interaction=nonstopmode paper_jisa.tex && \
+	            pdflatex -interaction=nonstopmode paper_jisa.tex && \
+	            pdflatex -interaction=nonstopmode paper_jisa.tex
 
 clean:
-	rm -rf shard/__pycache__ jisa/__pycache__ \
-	       paper/*.aux paper/*.log paper/*.out paper/*.toc \
-	       jisa/*.aux jisa/*.log jisa/*.out jisa/*.toc
+	rm -rf shard/__pycache__ baseline/__pycache__ \
+	       paper/*.aux paper/*.log paper/*.out paper/*.toc

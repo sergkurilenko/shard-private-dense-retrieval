@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import re
 import zipfile
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
-FIXED_TIME = (2026, 7, 14, 0, 0, 0)
+FIXED_TIME = (2026, 8, 26, 0, 0, 0)
 
 
 def add_file(archive: zipfile.ZipFile, source: Path, name: str) -> None:
@@ -51,9 +52,18 @@ def main() -> None:
             "highlights.txt",
         )
     ]
+    jisa_body = (ROOT / "jisa" / "body.tex").read_text(encoding="utf-8")
+    jisa_graphics = sorted(
+        set(
+            re.findall(
+                r"\\includegraphics(?:\[[^]]*\])?\{([^}]+)\}",
+                jisa_body,
+            )
+        )
+    )
     jisa.extend(
-        (ROOT / "jisa" / path.name, path.name)
-        for path in figures
+        (ROOT / "paper" / "figs" / name, Path(name).name)
+        for name in jisa_graphics
     )
     write_bundle("article5-arxiv-source.zip", arxiv)
     write_bundle("article5-jisa-source.zip", jisa)

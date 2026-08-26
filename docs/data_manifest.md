@@ -40,24 +40,32 @@ seeds and run log. The important input/output map is:
   BEIR/MIRACL cache used by Experiment 23;
 - `exp28_cross_release_churn.py` -> `results/exp28_cross_release_churn/`;
   e5-small/e5-base document caches;
-- `exp29_shard_vec2text.py` -> `results/exp29_shard_vec2text/`;
-  Hugging Face AG News test split, deterministic controlled synthetic records,
-  and the named public GTR/Vec2Text checkpoints recorded in its manifest;
+- `exp29_shard_vec2text.py` -> `results/exp29_shard_vec2text/`; locally
+  cached AG News records, controlled synthetic records, and the named official
+  GTR/Vec2Text checkpoints recorded in its manifest;
+- `exp30_adaptive_semantic.py` -> `results/exp30_adaptive_semantic/`; the
+  protected AG News test cache from Experiment 29, a hash-deduplicated and
+  cross-split-disjoint 40,000-row AG News train reference set, cached GTR
+  embeddings, and independent all-mpnet-base-v2 judge embeddings;
+- `exp31_design_ablation.py` -> `results/exp31_design_ablation/`; a deterministic
+  50,000-document e5-small slice from the core cache and 500 query records
+  split into calibration and held-out evaluation subsets;
+- `exp32_noninferiority.py` -> `results/exp32_noninferiority/`; the same
+  BEIR/MIRACL embedding and qrel caches used by Experiment 23, with paired
+  query-level arrays retained in `per_query_metrics.npz`;
 - `make_fig_maximal_program.py` -> `results/maximal_program_figures/`; reads
   only aggregate CSV summaries from Experiments 26--28.
+- `make_fig_experiments.py` -> `paper/figs/fig_{adaptive_semantic,design_ablation,noninferiority}.pdf`; reads only the frozen
+  aggregate and paired summaries from Experiments 31--32.
 
-Embedding arrays are deliberately not copied into result folders. Shapes,
-byte sizes, source revisions and/or hashes are recorded by the corresponding
-configuration files so a regenerated local cache can be audited. EXP29 also
-omits redistributed AG News text and case-level decoded text; it retains
-deterministic sample indices, the corpus hash, case-file hashes, numeric
-aggregates, and the complete protocol configuration.
+Embedding arrays are deliberately not copied into result folders. Their
+absolute source paths, shapes, byte sizes and/or hashes are recorded by the
+corresponding configuration files so a local cache can be audited.
 
 ## Legacy outputs
 
 Experiments 12--22 retain the older `results/exp*_outputs/` layout. They are
 included for provenance, but their full-rank alignment gate, cosine-only
 cross-release metric and uncalibrated Gaussian diagnostic have been superseded
-by Experiments 23--29. The earlier SVD/PQ baseline Experiments 1--11 are not
-duplicated here; their code and outputs are maintained in the separate
-hybrid-privacy-aware-semantic-search repository.
+by Experiments 23--32. Baseline Experiments 7--11 similarly retain
+`results/exp7_outputs/` through `results/exp11_outputs/`.

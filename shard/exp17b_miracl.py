@@ -1,6 +1,6 @@
 """Experiment 17b: SHARD utility on a large multilingual benchmark (MIRACL).
 
-Reviewer point 5 (rev1): "at least one large multilingual benchmark with
+Multilingual robustness objective: "at least one large multilingual benchmark with
 graded relevance, if computationally feasible." MIRACL is the canonical
 multilingual IR benchmark; its relevance judgments are binary (0/1) and the
 standard metric is nDCG@10 (a graded ranking metric). We run the same

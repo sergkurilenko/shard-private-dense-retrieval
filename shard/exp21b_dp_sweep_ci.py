@@ -3,7 +3,7 @@
 Retained for provenance only.  This is not a DP mechanism, and the gated
 alignment comparison is superseded by exp24_partial_alignment.py.
 
-Reviewer request: tune the DP-noise baseline at matched utility more
+Evaluation requirement: tune the DP-noise baseline at matched utility more
 rigorously (a finer sigma sweep) and put bootstrap CIs on the de-anonymisation
 rates. We place every defense on the utility(Acc@1)-vs-de-anonymisation(R@1)
 plane at a fixed diffuse known-plaintext budget m, and report a paired

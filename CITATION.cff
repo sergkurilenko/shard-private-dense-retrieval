@@ -1,39 +1,34 @@
 cff-version: 1.2.0
-message: "If you use this work, please cite the article below."
-title: "SHARD: cell-keyed residual splitting for alignment-resistant private dense retrieval"
+message: "If you use this work, please cite it as below."
+title: "SHARD: Cell-Keyed Residual Splitting for Compartmentalized Alignment in Dense Retrieval"
 authors:
   - family-names: Kurilenko
-    given-names: Sergey
+    given-names: Sergei
     affiliation: "Moscow Institute of Physics and Technology"
-version: "1.0.1"
-date-released: 2026-07-14
+year: 2026
 type: software
 license: MIT
+version: 1.1.0
+date-released: 2026-08-26
 repository-code: "https://github.com/sergkurilenko/shard-private-dense-retrieval"
-url: "https://arxiv.org/abs/2606.27976"
+url: "https://github.com/sergkurilenko/shard-private-dense-retrieval/releases/tag/v1.1.0"
 identifiers:
   - type: doi
     value: "10.48550/arXiv.2606.27976"
-    description: "DOI for the arXiv article"
-  - type: other
-    value: "arXiv:2606.27976"
-    description: "arXiv identifier"
-preferred-citation:
-  type: article
-  title: "SHARD: cell-keyed residual splitting for alignment-resistant private dense retrieval"
-  authors:
-    - family-names: Kurilenko
-      given-names: Sergey
-  year: 2026
-  doi: "10.48550/arXiv.2606.27976"
-  url: "https://arxiv.org/abs/2606.27976"
+    description: "Preprint DOI"
 abstract: >-
-  Reproducibility artifact for a rank-preserving cell-keyed residual split
-  with explicit alignment, linkage, CKKS, formal-Gaussian, and learned
-  text-inversion audits.
+  SHARD is a score-preserving geometric transform for dense text
+  embeddings. It splits each embedding into a short public prefix for coarse
+  retrieval and a residual encoded under cell-local orthogonal keys, with CKKS
+  reranking. Corrected plaintext scoring preserves full-dimensional rank and
+  cell keys compartmentalise diffuse alignment evidence, but public-prefix, norm and
+  Gram invariants make releases linkable. The artifact includes measured
+  block-SIMD CKKS, a formally calibrated Gaussian baseline, release churn and
+  learned text-inversion outcomes.
 keywords:
   - dense retrieval
-  - embedding privacy
+  - embedding leakage
+  - geometric compartmentalisation
   - alignment attacks
   - cross-release linkage
   - homomorphic encryption

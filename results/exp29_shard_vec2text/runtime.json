@@ -48,7 +48,7 @@
   },
   "max_full_pca_reconstruction_abs_error": 2.086162567138672e-07,
   "corpus_sha256": "74951464240e7ce14063e3e445e965988d91f1fe91ff87b52eb3054240776553",
-  "ag_news_source": "Hugging Face AG News test split",
+  "ag_news_cache": "C:\\Users\\zerg\\.cache\\huggingface\\datasets\\ag_news\\default\\0.0.0\\eb185aade064a813bc0b7f42de02595523103ca4\\ag_news-test.arrow",
   "n_runtime_events": 0,
   "finalizer_source_sha256": "8a89b1cb52a975785d2a0cd7523e080585a64dfca86df97ded2c61cb2b148b96",
   "finalized_local": "2026-07-12 19:49:13 +0300"

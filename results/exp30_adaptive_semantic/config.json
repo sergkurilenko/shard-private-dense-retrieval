@@ -1,0 +1,63 @@
+{
+  "profile": "full",
+  "out": "D:\\PHD\\jsupercomp_submission\\article5_experiment_work\\results\\exp30_adaptive_semantic",
+  "exp29_cache": "D:\\PHD\\phd\\article5\\results\\exp29_shard_vec2text",
+  "n_reference": 40000,
+  "n_targets_per_cell": 8,
+  "geometries": "192:16:17:101;384:32:29:107",
+  "known_pairs": "8,16,32,64",
+  "prior_hidden": 512,
+  "prior_epochs": 40,
+  "prior_batch_size": 512,
+  "prior_learning_rate": 0.001,
+  "prior_weight_decay": 1e-05,
+  "prior_patience": 6,
+  "bootstrap_reps": 2000,
+  "encode_batch_size": 128,
+  "search_k": 10,
+  "max_gtr_tokens": 32,
+  "max_judge_tokens": 128,
+  "reference_seed": 300030,
+  "selection_seed": 300031,
+  "prior_seed": 300032,
+  "bootstrap_seed": 300033,
+  "kmeans_iters": 100,
+  "rank_rtol": 1e-06,
+  "ridge_grid": "0,1e-6,1e-4,1e-2,1,100",
+  "min_gtr_cache_cosine": 0.995,
+  "resume": true,
+  "known_pairs_parsed": [
+    8,
+    16,
+    32,
+    64
+  ],
+  "ridge_grid_parsed": [
+    0.0,
+    1e-06,
+    0.0001,
+    0.01,
+    1.0,
+    100.0
+  ],
+  "geometries_parsed": [
+    {
+      "d_pub": 192,
+      "cells": 16,
+      "cell_seed": 17,
+      "key_seed": 101
+    },
+    {
+      "d_pub": 384,
+      "cells": 32,
+      "cell_seed": 29,
+      "key_seed": 107
+    }
+  ],
+  "exp29_cache_resolved": "D:\\PHD\\phd\\article5\\results\\exp29_shard_vec2text",
+  "ag_news_train_arrow": "C:\\Users\\zerg\\.cache\\huggingface\\datasets\\ag_news\\default\\0.0.0\\eb185aade064a813bc0b7f42de02595523103ca4\\ag_news-train.arrow",
+  "ag_news_test_arrow": "C:\\Users\\zerg\\.cache\\huggingface\\datasets\\ag_news\\default\\0.0.0\\eb185aade064a813bc0b7f42de02595523103ca4\\ag_news-test.arrow",
+  "threat_model_grant": "Attacker knows exact full PCA basis and mean and is granted the native public prefix, modelling prior recovery of the one global prefix key. Only cell-local residual keys remain unknown.",
+  "disjointness_rule": "Official AG News train versus test split, followed by exclusion of every exact normalized-text SHA-256 cross-split overlap and deterministic retention of the first within-train hash occurrence before balanced stratified sampling.",
+  "bootstrap_scope": "Descriptive conditional 95% intervals; cells then targets are resampled within each geometry and geometry means are equally weighted."
+}

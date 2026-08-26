@@ -1,0 +1,151 @@
+{
+  "status": "frozen_before_full_runs",
+  "frozen_local": "2026-07-30T11:49:00+03:00",
+  "purpose": "Pre-analysis protocol lock for Experiments 30--32. This is not a prospective preregistration; it records the final analysis plan after smoke tests and before any completed full run.",
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 5060",
+    "gpu_memory_gib": 7.96,
+    "host_os": "Windows",
+    "timezone": "Europe/Moscow"
+  },
+  "experiments": [
+    {
+      "id": 30,
+      "name": "adaptive SHARD attack and disjoint-reference semantic leakage",
+      "script": "shard/exp30_adaptive_semantic.py",
+      "script_sha256": "476F048CA7C58AF8B599DA5E51FF8D316F6D3CB01F1B9B8C860C8A49765B9219",
+      "output": "results/exp30_adaptive_semantic",
+      "command": "C:\\Users\\zerg\\anaconda3\\envs\\torchgpu\\python.exe shard\\exp30_adaptive_semantic.py --profile full --out results\\exp30_adaptive_semantic --exp29-cache D:\\PHD\\phd\\article5\\results\\exp29_shard_vec2text",
+      "offline_environment": {
+        "HF_HUB_OFFLINE": "1",
+        "TRANSFORMERS_OFFLINE": "1"
+      },
+      "fixed_profile": {
+        "protected_split": "AG News official test split reused from Experiment 29",
+        "reference_split": "AG News official train split after normalized-text SHA-256 overlap exclusion",
+        "reference_documents": 40000,
+        "geometries": [
+          {
+            "d_pub": 192,
+            "cells": 16,
+            "cell_seed": 17,
+            "key_seed": 101
+          },
+          {
+            "d_pub": 384,
+            "cells": 32,
+            "cell_seed": 29,
+            "key_seed": 107
+          }
+        ],
+        "known_pairs_per_cell": [
+          8,
+          16,
+          32,
+          64
+        ],
+        "targets_per_cell": 8,
+        "semantic_judge": "sentence-transformers/all-mpnet-base-v2",
+        "intervals": "descriptive 95% hierarchical cell-then-target bootstrap intervals",
+        "bootstrap_repetitions": 2000
+      },
+      "primary_questions": [
+        "Does a universal prefix-to-residual prior trained only on a disjoint corpus improve on cell-local minimum-norm OLS?",
+        "How much class and nearest-reference semantic information remains under the actual SHARD disclosure?",
+        "Is semantic leakage dominated by the public prefix even when exact protected texts are absent from the reference corpus?"
+      ]
+    },
+    {
+      "id": 31,
+      "name": "public-prefix and partition-design ablation",
+      "script": "shard/exp31_design_ablation.py",
+      "script_sha256": "CED0CEC4A4EFBE729680576A47D57AD9A82268BADABFA3CAF477C61DDCF0F4A4",
+      "output": "results/exp31_design_ablation",
+      "command": "D:\\PHD\\research\\RES\\experiments\\.venv\\Scripts\\python.exe shard\\exp31_design_ablation.py --data-root D:\\PHD\\research\\RES1\\notebooks\\_corpus_cache --out results\\exp31_design_ablation --hash-inputs --force",
+      "fixed_grid": {
+        "encoders": [
+          "e5-small"
+        ],
+        "public_prefix_designs": [
+          "pca",
+          "task_ordered",
+          "random"
+        ],
+        "partition_rules": [
+          "kmeans",
+          "balanced_kmeans",
+          "random_balanced"
+        ],
+        "d_pub_fractions": [
+          0.125,
+          0.25,
+          0.5
+        ],
+        "cells": [
+          16,
+          64,
+          256
+        ],
+        "candidate_counts": [
+          100,
+          200
+        ],
+        "global_anchor_budgets": [
+          32,
+          128,
+          512,
+          2048,
+          8192
+        ],
+        "document_pool": 50000,
+        "held_out_queries": 500,
+        "seed": 20260730
+      },
+      "primary_questions": [
+        "Is the utility/leakage trade-off specific to variance-ordered PCA prefixes?",
+        "Do balanced or semantics-free partitions change public leakage, cell imbalance, and alignment recovery?",
+        "Does the compartmentalisation trend persist across the complete design grid?"
+      ]
+    },
+    {
+      "id": 32,
+      "name": "paired non-inferiority audit for end-to-end SHARD utility",
+      "script": "shard/exp32_noninferiority.py",
+      "script_sha256": "5E1CB16F0B43210694C8AC330D01E671EF9DF9F22B9E8A30A68E6A594E376994",
+      "output": "results/exp32_noninferiority",
+      "command": "D:\\PHD\\research\\RES\\experiments\\.venv\\Scripts\\python.exe shard\\exp32_noninferiority.py --beir-cache D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb --miracl-cache D:\\PHD\\research\\RES1\\results\\exp17b_outputs\\emb --candidate-counts 200,400 --bootstrap 10000 --hash-inputs --out results\\exp32_noninferiority --force",
+      "fixed_analysis": {
+        "cases": "all cached BEIR and MIRACL encoder--dataset/language cases used by Experiment 23",
+        "d_pub_fraction": 0.25,
+        "routing": "centered",
+        "candidate_counts": [
+          200,
+          400
+        ],
+        "metrics": [
+          "nDCG@10",
+          "Recall@100"
+        ],
+        "absolute_noninferiority_margins": {
+          "nDCG@10": 0.01,
+          "Recall@100": 0.02
+        },
+        "margin_provenance": "The same utility tolerances frozen before Experiment 27.",
+        "null": "mean(SHARD - raw) <= -margin",
+        "alternative": "mean(SHARD - raw) > -margin",
+        "bootstrap_repetitions": 10000,
+        "bootstrap_seed": 20260730,
+        "multiplicity": "Holm family-wise error correction over every case x candidate count x metric hypothesis",
+        "alpha": 0.05
+      }
+    }
+  ],
+  "interpretation_rules": [
+    "Report negative and null results; do not replace a frozen method or operating point because of its outcome.",
+    "Call Experiment 30 conditional and descriptive rather than a universal guarantee or a direct replication of ALGEN, ZSInvert, or LAGO.",
+    "Do not claim non-inferiority for a case unless its Holm-adjusted decision passes.",
+    "Treat K=200 as the primary operational shortlist and K=400 as a sensitivity analysis.",
+    "Keep EGuard and EntroGuard as literature-positioning baselines unless a verified protocol-compatible implementation is available; do not fabricate a numerical comparison.",
+    "Keep the CKKS claim limited to the measured local in-process path; network RTT, concurrency, output packing, and access-pattern privacy are outside the measured claim."
+  ]
+}

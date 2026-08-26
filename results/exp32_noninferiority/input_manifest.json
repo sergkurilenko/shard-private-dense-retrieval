@@ -1,0 +1,142 @@
+{
+  "beir_multilingual-e5-small_scifact": {
+    "embeddings": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb\\multilingual-e5-small_scifact.npz",
+      "bytes": 8422378,
+      "mtime_ns": 1780685242719343800,
+      "sha256": "19d7c216ba9bc646c2703495893d955aa0b1078f1ffd0dc2d07c783047ea23bb"
+    },
+    "metadata": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb\\multilingual-e5-small_scifact_meta.json",
+      "bytes": 70220,
+      "mtime_ns": 1780685242719343800,
+      "sha256": "25f1772ec42aa833b38d4e2bce27f22dc9ab6ce11844b52e385d874d3b8e31e7"
+    }
+  },
+  "beir_multilingual-e5-small_nfcorpus": {
+    "embeddings": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb\\multilingual-e5-small_nfcorpus.npz",
+      "bytes": 6076906,
+      "mtime_ns": 1780685414438486600,
+      "sha256": "2b5033500c01a4872deba03dfa2b9200b43deb90c204dca4d689dd8c8b15f786"
+    },
+    "metadata": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb\\multilingual-e5-small_nfcorpus_meta.json",
+      "bytes": 237793,
+      "mtime_ns": 1780685414465810700,
+      "sha256": "2a84bf81f3788cbf8a4aa0009c71b1139280617ad66e56783871cbffa779a092"
+    }
+  },
+  "beir_multilingual-e5-small_arguana": {
+    "embeddings": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb\\multilingual-e5-small_arguana.npz",
+      "bytes": 15475690,
+      "mtime_ns": 1782366767559423000,
+      "sha256": "89531fa67973edd65424b67ab93c4d3871b2cb319797b428b30e70f35ecbfce1"
+    },
+    "metadata": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb\\multilingual-e5-small_arguana_meta.json",
+      "bytes": 494260,
+      "mtime_ns": 1782366767563470500,
+      "sha256": "a013702215766cc753f99f2af0802919d7c51aceaafc485e99a8c9ba43296a0c"
+    }
+  },
+  "beir_multilingual-e5-base_scifact": {
+    "embeddings": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb\\multilingual-e5-base_scifact.npz",
+      "bytes": 16844266,
+      "mtime_ns": 1780684635876325300,
+      "sha256": "00d208db105f409ce96e491bbe09eac424fa63c87e44d78d54a0a890a393a3a3"
+    },
+    "metadata": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb\\multilingual-e5-base_scifact_meta.json",
+      "bytes": 70220,
+      "mtime_ns": 1780684635892074700,
+      "sha256": "25f1772ec42aa833b38d4e2bce27f22dc9ab6ce11844b52e385d874d3b8e31e7"
+    }
+  },
+  "beir_multilingual-e5-base_nfcorpus": {
+    "embeddings": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb\\multilingual-e5-base_nfcorpus.npz",
+      "bytes": 12153322,
+      "mtime_ns": 1780685001883157600,
+      "sha256": "b0b5f92069487ceefee0cd2e4965dcfe93c32784a0823ae6ff05af35c04c81cf"
+    },
+    "metadata": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb\\multilingual-e5-base_nfcorpus_meta.json",
+      "bytes": 237793,
+      "mtime_ns": 1780685001907618800,
+      "sha256": "2a84bf81f3788cbf8a4aa0009c71b1139280617ad66e56783871cbffa779a092"
+    }
+  },
+  "beir_multilingual-e5-base_arguana": {
+    "embeddings": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb\\multilingual-e5-base_arguana.npz",
+      "bytes": 30950890,
+      "mtime_ns": 1782366512050105800,
+      "sha256": "de69f1a8ef9a21dc3a9b3354911567393f7549a7d297d5b34f2b07348035fa19"
+    },
+    "metadata": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17_outputs\\emb\\multilingual-e5-base_arguana_meta.json",
+      "bytes": 494260,
+      "mtime_ns": 1782366512063364700,
+      "sha256": "a013702215766cc753f99f2af0802919d7c51aceaafc485e99a8c9ba43296a0c"
+    }
+  },
+  "miracl_multilingual-e5-small_sw": {
+    "embeddings": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17b_outputs\\emb\\multilingual-e5-small_sw.npz",
+      "bytes": 203376106,
+      "mtime_ns": 1782386792919260900,
+      "sha256": "4258d57b923725d4f479d99c52a4eea0ca4b804b122ed4a9d410e29d5708e084"
+    },
+    "metadata": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17b_outputs\\emb\\multilingual-e5-small_sw_meta.json",
+      "bytes": 1489691,
+      "mtime_ns": 1782386792945977100,
+      "sha256": "5c2195ee8eecf8705285b060fdd522482b9b379ef0747d224189f0a4f460f632"
+    }
+  },
+  "miracl_multilingual-e5-small_bn": {
+    "embeddings": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17b_outputs\\emb\\multilingual-e5-small_bn.npz",
+      "bytes": 457230826,
+      "mtime_ns": 1782416063507858100,
+      "sha256": "117b82c28e81064a4529460cb05d3e0b8c4da8efdf59fa3bcf2221380a4394ad"
+    },
+    "metadata": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17b_outputs\\emb\\multilingual-e5-small_bn_meta.json",
+      "bytes": 3538213,
+      "mtime_ns": 1782416063682470900,
+      "sha256": "5376be057add21c2c3496851e2c3e37d5c80e9c7a9a24d42be4e4f88bb26ec50"
+    }
+  },
+  "miracl_multilingual-e5-base_sw": {
+    "embeddings": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17b_outputs\\emb\\multilingual-e5-base_sw.npz",
+      "bytes": 406751722,
+      "mtime_ns": 1782403673461773200,
+      "sha256": "2f73e4cb309034e0eb56b741b838290a50ff725eeaa1beaece69d4720eff0d96"
+    },
+    "metadata": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17b_outputs\\emb\\multilingual-e5-base_sw_meta.json",
+      "bytes": 1489691,
+      "mtime_ns": 1782403673525610300,
+      "sha256": "5c2195ee8eecf8705285b060fdd522482b9b379ef0747d224189f0a4f460f632"
+    }
+  },
+  "miracl_multilingual-e5-base_bn": {
+    "embeddings": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17b_outputs\\emb\\multilingual-e5-base_bn.npz",
+      "bytes": 914461162,
+      "mtime_ns": 1782457432986507100,
+      "sha256": "456b79c29f32164c5d86f20f694bc5e2839cd58993503a7ed5a97bbf7c2ce6f8"
+    },
+    "metadata": {
+      "path": "D:\\PHD\\research\\RES1\\results\\exp17b_outputs\\emb\\multilingual-e5-base_bn_meta.json",
+      "bytes": 3538213,
+      "mtime_ns": 1782457433478506400,
+      "sha256": "5376be057add21c2c3496851e2c3e37d5c80e9c7a9a24d42be4e4f88bb26ec50"
+    }
+  }
+}

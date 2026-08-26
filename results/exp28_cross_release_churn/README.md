@@ -125,8 +125,7 @@ python shard\exp28_cross_release_churn.py
 
 The exact expanded command used by the script is stored in `reproduce.txt`.
 The embedding arrays are external cache files and are not duplicated in this
-result directory; their portable cache placeholders, hashes, and sizes are
-recorded in `config.json`.
+result directory; their absolute paths and sizes are recorded in `config.json`.
 
 ## Files
 

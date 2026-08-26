@@ -1,11 +1,10 @@
-# Core numerical and plotting stack.
+# Core: the SHARD geometry/privacy/utility experiments are numpy-only.
 numpy>=1.26
 scipy>=1.11
 scikit-learn>=1.4
 matplotlib>=3.7
-pandas>=2.1
 
-# BEIR/MIRACL utility experiments: CPU is sufficient.
+# BEIR utility/denoiser experiments (exp11, exp17): CPU is sufficient.
 # Install a CPU build of torch, e.g.:
 #   pip install --index-url https://download.pytorch.org/whl/cpu torch
 # torch>=2.2
@@ -16,9 +15,19 @@ pandas>=2.1
 psutil==7.2.2
 tenseal==0.3.16
 
-# Some large-corpus retrieval runs additionally use:
+# The integral pipeline (baseline/exp_integral.py) additionally uses:
 # faiss-cpu
+# tenseal
 
-# Experiment 29 needs a CUDA-capable PyTorch/Transformers/Vec2Text stack; see
-# docs/requirements_rtx4090.txt. Its exact measured environment is recorded
-# alongside the curated outputs.
+# The optional Vec2Text stress test (baseline/heavy_adaptive_inversion_rtx4090.py)
+# needs a GPU; see docs/requirements_rtx4090.txt.
+# The local exp29 environment is recorded with its outputs because vec2text
+# 0.0.13 requires a compatibility loader with the installed Transformers 5.x.
+
+# Experiment 30 additionally requires a CUDA-capable or CPU PyTorch build,
+# sentence-transformers, transformers, and datasets. Exact local versions and
+# model revisions are recorded in results/exp30_adaptive_semantic/provenance.json.
+# torch
+# sentence-transformers>=5.4
+# transformers>=4.57
+# datasets>=4.8

@@ -1,0 +1,26 @@
+{
+  "reference_fingerprint_sha256": "cbd5cf9c2793a311f546284588b43884e1197f9257e4d1594f65ac1425b568aa",
+  "n_reference": 40000,
+  "max_gtr_tokens": 32,
+  "max_judge_tokens": 128,
+  "gtr_model": "sentence-transformers/gtr-t5-base",
+  "gtr_revision": "9801579ce813fb37541e6098dffd17959fffcd6e",
+  "gtr_embedding_path": "SentenceTransformer.encode, unnormalised",
+  "gtr_exp29_compatibility_mean_cosine": 0.9993258714675903,
+  "gtr_exp29_compatibility_min_cosine": 0.9968135356903076,
+  "judge_model": "sentence-transformers/all-mpnet-base-v2",
+  "judge_revision": "e8c3b32edf5434bc2275fc9bab85f82640a19130",
+  "judge_embedding_path": "SentenceTransformer.encode, L2-normalised",
+  "reference_gtr_shape": [
+    40000,
+    768
+  ],
+  "reference_judge_shape": [
+    40000,
+    768
+  ],
+  "protected_judge_shape": [
+    2400,
+    768
+  ]
+}

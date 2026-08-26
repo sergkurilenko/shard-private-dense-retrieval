@@ -1,0 +1,9 @@
+{
+  "completed_utc": "2026-07-30T08:51:51.957844+00:00",
+  "elapsed_seconds": 93.31175220001023,
+  "utility_rows": 18,
+  "partition_rows": 162,
+  "alignment_rows": 405,
+  "per_query_arrays": 36,
+  "smoke": false
+}

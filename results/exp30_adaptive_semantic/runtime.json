@@ -1,0 +1,17 @@
+{
+  "status": "completed",
+  "elapsed_seconds": 667.2106444835663,
+  "finished_local": "2026-07-30 12:03:42 +0300",
+  "gpu_end": {
+    "available": true,
+    "name": "NVIDIA GeForce RTX 5060",
+    "compute_capability": [
+      12,
+      0
+    ],
+    "total_bytes": 8546484224,
+    "free_bytes": 7199522816,
+    "total_gib": 7.95953369140625,
+    "free_gib": 6.705078125
+  }
+}
